@@ -24,6 +24,12 @@ video{width:100%;height:100%;object-fit:contain;display:block}
 .capa .img{flex:0 0 118px;height:172px;background:#efe6d5;border-radius:4px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;color:var(--mut);overflow:hidden}
 .capa img{width:100%;height:100%;object-fit:contain}
 .capa p{margin:0 0 6px}
+h2{font-size:18px;margin:22px 0 8px}
+.prat{margin-bottom:14px}.prat b{font-size:13px}
+.tabua{display:flex;align-items:flex-end;gap:2px;min-height:172px;overflow-x:auto;padding:8px 8px 0;background:#e7d8bd;border-bottom:10px solid #8a5a33;border-radius:6px 6px 0 0}
+.tabua.alvo{outline:2px dashed var(--ok)}
+.lomb{flex:0 0 34px;height:160px;padding:6px 0;border:0;border-radius:3px 3px 0 0;color:#fff;font:600 12px/1 inherit;writing-mode:vertical-rl;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:grab;box-shadow:inset 0 8px 0 rgba(255,255,255,.25)}
+.lomb.sel{outline:3px solid #222}
 .guide{position:absolute;left:10%;right:10%;top:38%;bottom:38%;border:2px solid rgba(255,255,255,.7);border-radius:6px;pointer-events:none}
 .flash{position:absolute;inset:0;background:rgba(46,125,70,.45);opacity:0;transition:opacity .4s;pointer-events:none}
 .flash.on{opacity:1;transition:none}
@@ -64,6 +70,10 @@ td input{width:100%}
   </div>
 </div>
 
+<h2>Estante virtual</h2>
+<div class="row"><input id="rn" placeholder="Local (ex.: escritório)" aria-label="Nome do local"><input id="rq" type="number" min="0" max="50" placeholder="Nº de prateleiras" aria-label="Número de prateleiras" style="width:150px"><button id="rm" class="pri">Criar prateleiras</button></div>
+<p class="note">Arraste um livro para a prateleira, ou clique nele e escolha a prateleira no painel da capa. Para mudar a quantidade, informe o mesmo local de novo (0 remove o local; os livros não são apagados).</p>
+<div id="est"></div>
 <div class="row">
   <button id="batch" class="pri">Identificar pendentes</button>
   <span class="note" id="cnt"></span>
@@ -165,6 +175,48 @@ function onCode(raw){
   if(!eanValid(d)&&!isbnValid(d))return; // ignora leituras com dígito verificador inválido
   addCode(d,"câmera");
 }
+/* ---------- estante virtual ---------- */
+const ROOMS=KEY+".prateleiras";
+let rooms=[]; // {name,n} -> prateleiras "nome-1" … "nome-n"
+try{const j=JSON.parse(localStorage.getItem(ROOMS)||"[]");if(Array.isArray(j))rooms=j}catch(e){}
+const shelfNames=()=>rooms.flatMap(x=>Array.from({length:x.n},(_,i)=>x.name+"-"+(i+1)));
+const shelfOf=r=>shelfNames().includes(r.shelf)?r.shelf:"";
+function place(r,name,before){
+  r.shelf=name;r.pos=before?(before.pos||0)-.5:Date.now();
+  rows.filter(x=>shelfOf(x)===name).sort((a,b)=>(a.pos||0)-(b.pos||0)).forEach((x,i)=>x.pos=i+1);
+  save();drawShelves();if(shown===r)show(r);
+}
+let drag=null;
+function drawShelves(){
+  const est=$("est");est.textContent="";
+  for(const name of ["",...shelfNames()]){
+    const books=rows.filter(r=>shelfOf(r)===name).sort((a,b)=>(a.pos||0)-(b.pos||0));
+    const box=document.createElement("div");box.className="prat";
+    const h=document.createElement("b");h.textContent=(name||"Sem prateleira")+" · "+books.length;
+    const t=document.createElement("div");t.className="tabua";t.dataset.p=name;
+    t.ondragover=e=>{e.preventDefault();t.classList.add("alvo")};t.ondragleave=()=>t.classList.remove("alvo");
+    t.ondrop=e=>{e.preventDefault();t.classList.remove("alvo");const over=books.find(x=>x===e.target.book);if(drag&&over!==drag)place(drag,name,over);drag=null};
+    for(const r of books){
+      const b=document.createElement("button"),txt=r.title||r.code||"?";
+      b.className="lomb"+(shown===r?" sel":"");b.textContent=txt;b.title=txt+(r.creator?" — "+r.creator:"");b.book=r;b.draggable=true;
+      let h=0;for(const c of txt)h=(h*31+c.charCodeAt(0))%360;b.style.background="hsl("+h+" 40% 32%)";
+      b.ondragstart=e=>{drag=r;e.dataTransfer.setData("text/plain",txt)};
+      b.onclick=()=>{show(r);drawShelves();$("cimg").scrollIntoView({block:"nearest"})};
+      t.append(b);
+    }
+    box.append(h,t);est.append(box);
+  }
+}
+$("rm").onclick=()=>{
+  const name=$("rn").value.trim(),n=Math.floor(+$("rq").value);
+  if(!name||$("rq").value===""||!(n>=0&&n<=50)){msg("Informe o local e o número de prateleiras (0 a 50).",true);return}
+  const k=rooms.findIndex(x=>x.name.toLowerCase()===name.toLowerCase());
+  if(n===0){if(k>=0)rooms.splice(k,1)}else if(k>=0)rooms[k].n=n;else rooms.push({name,n});
+  localStorage.setItem(ROOMS,JSON.stringify(rooms));$("rn").value=$("rq").value="";
+  drawShelves();if(shown)show(shown);
+  msg(n?"Prateleiras criadas: "+name+"-1"+(n>1?" a "+name+"-"+n:"")+".":"Local removido.");
+};
+
 /* ---------- capa do último livro lido ---------- */
 let shown=null;
 function show(r,busy){
@@ -175,6 +227,11 @@ function show(r,busy){
   if(r.creator)p(r.creator);
   if(r.publisher||r.year)p([r.publisher,r.year].filter(Boolean).join(", "));
   p(r.code||"","small");
+  if(rooms.length){
+    const l=document.createElement("label");l.textContent="Prateleira: ";const sel=document.createElement("select");sel.id="csel";
+    sel.append(new Option("Sem prateleira",""));shelfNames().forEach(n=>sel.append(new Option(n,n)));sel.value=shelfOf(r);
+    sel.onchange=()=>place(r,sel.value);l.append(sel);info.append(l);
+  }
   const url=r.cover||(r.status==="encontrado"&&r.isbn?"https://covers.openlibrary.org/b/isbn/"+r.code+"-M.jpg?default=false":"");
   if(!url){box.textContent=busy?"buscando…":"sem capa";return}
   const img=new Image();img.alt="Capa: "+r.title;img.referrerPolicy="no-referrer";img.onerror=()=>{box.textContent="sem capa"};img.src=url;box.append(img);
@@ -265,24 +322,25 @@ function draw(){
     const td=(n,c)=>{const e=document.createElement("td");if(n!=null)e.append(n);if(c)e.className=c;tr.append(e);return e};
     td(String(i+1));td(r.code||"—");
     const sel=document.createElement("select");for(const k in TIPOS){const o=document.createElement("option");o.value=k;o.textContent=TIPOS[k];sel.append(o)}sel.value=r.type;sel.onchange=()=>{r.type=sel.value;save()};td(sel);
-    const mk=k=>{const e=document.createElement("input");e.value=r[k]||"";e.setAttribute("aria-label",k);e.addEventListener("input",()=>{r[k]=e.value;save()});return e};
+    const mk=k=>{const e=document.createElement("input");e.value=r[k]||"";e.setAttribute("aria-label",k);e.addEventListener("input",()=>{r[k]=e.value;save()});e.addEventListener("change",drawShelves);return e};
     const q=mk("qty");q.type="number";q.min=1;td(q,"q");
     td(mk("title"));td(mk("creator"));td(mk("publisher"));td(mk("year"));td(mk("genre"));
     td(r.status,r.status==="encontrado"?"s-ok":r.status==="pendente"?"s-wait":"s-no");
-    const x=document.createElement("button");x.textContent="×";x.title="Remover";x.onclick=()=>{rows.splice(i,1);save();draw()};td(x);
+    const x=document.createElement("button");x.textContent="×";x.title="Remover";x.onclick=()=>{rows.splice(i,1);if(shown===r){shown=null;$("cimg").textContent="capa";$("cinfo").textContent=""}save();draw()};td(x);
     tb.prepend(tr); // última leitura no topo
   });
   const c=s=>rows.filter(r=>r.status===s).length;
+  drawShelves();
   $("cnt").textContent=rows.length+" registros · "+c("encontrado")+" identificados · "+c("pendente")+" pendentes · "+c("não encontrado")+" não encontrados";
 }
 function file(name,data,type){const b=new Blob([data],{type}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();a.remove()}
 $("csv").onclick=()=>{
-  const cols=["code","type","qty","title","creator","publisher","year","pages","genre","source","status","src","date"];
-  const head="codigo;tipo;quantidade;titulo;autores;editora;ano;paginas;genero;fonte;situacao;origem;data";
+  const cols=["code","type","qty","title","creator","publisher","year","pages","genre","source","status","src","date","shelf"];
+  const head="codigo;tipo;quantidade;titulo;autores;editora;ano;paginas;genero;fonte;situacao;origem;data;prateleira";
   const cell=(k,v)=>k==="code"&&v?'="'+v+'"':'"'+String(v??"").replace(/"/g,'""')+'"'; // ="..." impede o Excel de arredondar o ISBN
   file("base-isbn-"+today()+".csv","\ufeff"+head+"\n"+rows.map(r=>cols.map(k=>cell(k,k==="type"?TIPOS[r[k]]:r[k])).join(";")).join("\n"),"text/csv");
 };
-$("bk").onclick=()=>file("backup-leitor-"+today()+".json",JSON.stringify({leitor:2,rows},null,1),"application/json");
+$("bk").onclick=()=>file("backup-leitor-"+today()+".json",JSON.stringify({leitor:2,rows,rooms},null,1),"application/json");
 $("rs").onclick=()=>$("rsf").click();
 $("rsf").onchange=async e=>{
   const f=e.target.files[0];e.target.value="";if(!f)return;
@@ -290,6 +348,8 @@ $("rsf").onchange=async e=>{
     const j=JSON.parse(await f.text());if(!Array.isArray(j.rows))throw 0;
     let n=0;
     for(const r of j.rows)if(!rows.some(x=>r.code?x.code===r.code:(!x.code&&x.title===r.title))){rows.push(r);n++}
+    for(const x of j.rooms||[])if(!rooms.some(y=>y.name===x.name))rooms.push(x);
+    localStorage.setItem(ROOMS,JSON.stringify(rooms));
     save();draw();msg(n+" registros recuperados do backup.");
   }catch(x){msg("Esse arquivo não é um backup do leitor.",true)}
 };
@@ -298,14 +358,14 @@ $("dl").onclick=()=>{
   if(!ok.length){msg("Nenhum registro com título ainda.",true);return}
   file("estante-leituras.json",JSON.stringify({versao:3,itens:ok.map(r=>({
     type:r.type,title:r.title.trim(),creator:r.creator,publisher:r.publisher,year:r.year,pages:r.pages,genre:r.genre,code:r.code,
-    cover:"",fmt:"fisico",sit:"own",place:"",order:0,
+    cover:"",fmt:"fisico",sit:"own",location:r.shelf||"",place:"",order:0,
     notes:"Registrado pelo leitor de ISBN em "+r.date+(r.source?"; dados de "+r.source+" (conferir).":".")+(+r.qty>1?" Exemplares: "+r.qty+".":"")
   }))},null,1),"application/json");
 };
 let armed=0;
 $("clr").onclick=()=>{
   if(Date.now()-armed>4000){armed=Date.now();msg("Isto apaga a lista salva neste navegador. Baixe o backup antes. Clique de novo em Limpar lista para confirmar.",true);return}
-  rows=[];save();draw();armed=0;msg("Lista apagada.");
+  rows=[];shown=null;$("cimg").textContent="capa";$("cinfo").textContent="";save();draw();armed=0;msg("Lista apagada.");
 };
 $("go").onclick=start;$("stop").onclick=()=>{stop();msg("Leitura parada.")};
 $("rf").onclick=()=>{stop();listDevices()};
