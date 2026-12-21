@@ -187,7 +187,7 @@ $("mt").addEventListener("keydown",e=>{if(e.key==="Enter")$("addt").click()});
 
 /* ---------- identificação ---------- */
 let googleOff=false;
-async function getJSON(u){const r=await fetch(u);if(!r.ok){const e=new Error("HTTP "+r.status);e.http=r.status;throw e}return r.json()}
+async function getJSON(u){const r=await fetch(u,{signal:AbortSignal.timeout(8000)});if(!r.ok){const e=new Error("HTTP "+r.status);e.http=r.status;throw e}return r.json()}
 const fill=(r,o)=>{for(const k in o)if(!r[k]&&o[k])r[k]=o[k]}; // nunca sobrescreve o que foi digitado
 async function lookup(r){
   let found=false,failed=false;
@@ -209,21 +209,24 @@ async function lookup(r){
   r.status=found?"encontrado":failed?"pendente":"não encontrado";
 }
 async function batch(){
-  if(running){running=false;return}
+  if(running){running=false;$("batch").disabled=true;return}
   const list=rows.filter(r=>r.isbn&&(r.status==="pendente"||r.status==="não encontrado"));
   if(!list.length){msg("Não há ISBN pendente.");return}
   running=true;googleOff=false;$("batch").textContent="Interromper";
-  let n=0,ok=0,errs=0;
-  for(const r of list){
-    if(!running)break;
-    await lookup(r);n++;save();draw();
-    if(r.status==="encontrado"){ok++;errs=0}else if(r.status==="pendente")errs++;
-    msg("Consultando "+n+" de "+list.length+"… "+ok+" encontrados."+(googleOff?" O Google Books atingiu o limite de consultas; seguindo pelo Open Library.":""));
-    if(errs>=5){msg("Cinco consultas seguidas falharam. Verifique a internet ou tente mais tarde; os pendentes continuam salvos.",true);break}
-    await new Promise(z=>setTimeout(z,1000));
-  }
+  let n=0,ok=0,errs=0,next=0;
+  // três consultas simultâneas, sem pausa fixa entre os livros
+  const worker=async()=>{
+    while(running&&errs<5&&next<list.length){
+      const r=list[next++];
+      await lookup(r);n++;save();draw();
+      if(r.status==="encontrado"){ok++;errs=0}else if(r.status==="pendente")errs++;
+      msg("Consultando "+n+" de "+list.length+"… "+ok+" encontrados."+(googleOff?" O Google Books atingiu o limite de consultas; seguindo pelo Open Library.":""));
+    }
+  };
+  await Promise.all([worker(),worker(),worker()]);
+  if(errs>=5)msg("Cinco consultas seguidas falharam. Verifique a internet ou tente mais tarde; os pendentes continuam salvos.",true);
   if(errs<5)msg("Consulta encerrada: "+ok+" de "+n+" encontrados."+(googleOff?" Limite do Google Books atingido: repita mais tarde para os pendentes.":""));
-  running=false;$("batch").textContent="Identificar pendentes";draw();
+  running=false;$("batch").disabled=false;$("batch").textContent="Identificar pendentes";draw();
 }
 $("batch").onclick=batch;
 
