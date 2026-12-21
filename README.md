@@ -17,8 +17,8 @@ Settings → Pages → Deploy from a branch → `main` / `(root)`.
 ## Terceiros
 `zxing.min.js`: [@zxing/library](https://github.com/zxing-js/library) 0.23.0, licença Apache-2.0 (`LICENSE-zxing.txt`).
 
-## Estante virtual
+## Biblioteca virtual
 
-Informe o local e o número de prateleiras (ex.: `escritório`, 3) para criar `escritório-1` a `escritório-3`.
-Arraste cada livro para a prateleira, ou clique nele e escolha a prateleira no painel da capa.
+Os livros escaneados preenchem prateleiras automáticas de 20; ao completar uma, a próxima se abre.
+Opcionalmente, crie prateleiras com o nome dos móveis (ex.: `escritório`, 3 gera `escritório-1` a `escritório-3`) e mova os livros arrastando ou pelo painel da capa.
 A organização fica salva neste navegador e vai junto no backup.

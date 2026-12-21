@@ -25,11 +25,12 @@ video{width:100%;height:100%;object-fit:contain;display:block}
 .capa img{width:100%;height:100%;object-fit:contain}
 .capa p{margin:0 0 6px}
 h2{font-size:18px;margin:22px 0 8px}
-.prat{margin-bottom:14px}.prat b{font-size:13px}
-.tabua{display:flex;align-items:flex-end;gap:2px;min-height:172px;overflow-x:auto;padding:8px 8px 0;background:#e7d8bd;border-bottom:10px solid #8a5a33;border-radius:6px 6px 0 0}
-.tabua.alvo{outline:2px dashed var(--ok)}
-.lomb{flex:0 0 34px;height:160px;padding:6px 0;border:0;border-radius:3px 3px 0 0;color:#fff;font:600 12px/1 inherit;writing-mode:vertical-rl;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:grab;box-shadow:inset 0 8px 0 rgba(255,255,255,.25)}
-.lomb.sel{outline:3px solid #222}
+#est{background:#2a1a10;border:8px solid #5c3a20;border-radius:8px;padding:10px 8px 2px}
+.prat{margin-bottom:10px}.prat b{display:inline-block;font-size:12.5px;background:#f1eadb;color:#3a2a1a;padding:2px 10px;border-radius:2px;margin-bottom:4px}
+.tabua{display:flex;align-items:flex-end;gap:1px;min-height:178px;overflow-x:auto;padding:4px 4px 0;background:#1b100a;border-bottom:11px solid #8a5530}
+.tabua.alvo{outline:2px dashed #9fd8a8}
+.lomb{flex:0 0 34px;height:160px;padding:6px 0;border:0;border-radius:2px 2px 0 0;color:#f6efdf;font:600 12px/1 Georgia,serif;writing-mode:vertical-rl;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:grab;box-shadow:inset 0 9px 0 rgba(255,255,255,.18),inset -4px 0 6px rgba(0,0,0,.35),inset 2px 0 2px rgba(255,255,255,.15)}
+.lomb.sel{outline:3px solid #ffd27a}
 .guide{position:absolute;left:10%;right:10%;top:38%;bottom:38%;border:2px solid rgba(255,255,255,.7);border-radius:6px;pointer-events:none}
 .flash{position:absolute;inset:0;background:rgba(46,125,70,.45);opacity:0;transition:opacity .4s;pointer-events:none}
 .flash.on{opacity:1;transition:none}
@@ -70,9 +71,10 @@ td input{width:100%}
   </div>
 </div>
 
-<h2>Estante virtual</h2>
+<h2>Biblioteca virtual</h2>
+<p class="note">Os livros escaneados preenchem a biblioteca em ordem, 20 por prateleira. Ao completar uma, a próxima se abre.</p>
 <div class="row"><input id="rn" placeholder="Local (ex.: escritório)" aria-label="Nome do local"><input id="rq" type="number" min="0" max="50" placeholder="Nº de prateleiras" aria-label="Número de prateleiras" style="width:150px"><button id="rm" class="pri">Criar prateleiras</button></div>
-<p class="note">Arraste um livro para a prateleira, ou clique nele e escolha a prateleira no painel da capa. Para mudar a quantidade, informe o mesmo local de novo (0 remove o local; os livros não são apagados).</p>
+<p class="note">Opcional: crie prateleiras com o nome dos seus móveis. Arraste um livro para elas, ou clique nele e escolha a prateleira no painel da capa. Para mudar a quantidade, informe o mesmo local de novo (0 remove o local; os livros não são apagados).</p>
 <div id="est"></div>
 <div class="row">
   <button id="batch" class="pri">Identificar pendentes</button>
@@ -181,31 +183,42 @@ let rooms=[]; // {name,n} -> prateleiras "nome-1" … "nome-n"
 try{const j=JSON.parse(localStorage.getItem(ROOMS)||"[]");if(Array.isArray(j))rooms=j}catch(e){}
 const shelfNames=()=>rooms.flatMap(x=>Array.from({length:x.n},(_,i)=>x.name+"-"+(i+1)));
 const shelfOf=r=>shelfNames().includes(r.shelf)?r.shelf:"";
+const PORPRAT=20;
+const group=name=>rows.filter(r=>shelfOf(r)===name).sort((a,b)=>(a.pos??1e15)-(b.pos??1e15)); // sem posição: ordem de leitura
 function place(r,name,before){
-  r.shelf=name;r.pos=before?(before.pos||0)-.5:Date.now();
-  rows.filter(x=>shelfOf(x)===name).sort((a,b)=>(a.pos||0)-(b.pos||0)).forEach((x,i)=>x.pos=i+1);
+  r.shelf=name;
+  const l=group(name).filter(x=>x!==r),k=before?l.indexOf(before):-1;
+  l.splice(k<0?l.length:k,0,r);l.forEach((x,i)=>x.pos=i+1);
   save();drawShelves();if(shown===r)show(r);
 }
 let drag=null;
+function shelfBox(label,name,books){
+  const box=document.createElement("div");box.className="prat";
+  const h=document.createElement("b");h.textContent=label;
+  const t=document.createElement("div");t.className="tabua";t.dataset.p=name;
+  t.ondragover=e=>{e.preventDefault();t.classList.add("alvo")};t.ondragleave=()=>t.classList.remove("alvo");
+  t.ondrop=e=>{e.preventDefault();t.classList.remove("alvo");const over=books.find(x=>x===e.target.book);if(drag&&over!==drag)place(drag,name,over);drag=null};
+  for(const r of books){
+    const b=document.createElement("button"),txt=r.title||r.code||"?";
+    b.className="lomb"+(shown===r?" sel":"");b.textContent=txt;b.title=txt+(r.creator?" — "+r.creator:"");b.book=r;b.draggable=true;
+    let h=0;for(const c of (r.code||"")+txt)h=(h*31+c.charCodeAt(0))%9973;
+    b.style.background="hsl("+h%360+" "+(25+h%30)+"% "+(22+h%20)+"%)";
+    b.style.flexBasis=28+h%13+"px";b.style.height=142+h%27+"px";
+    b.ondragstart=e=>{drag=r;e.dataTransfer.setData("text/plain",txt)};
+    b.onclick=()=>{show(r);drawShelves();$("cimg").scrollIntoView({block:"nearest"})};
+    t.append(b);
+  }
+  box.append(h,t);return box;
+}
 function drawShelves(){
   const est=$("est");est.textContent="";
-  for(const name of ["",...shelfNames()]){
-    const books=rows.filter(r=>shelfOf(r)===name).sort((a,b)=>(a.pos||0)-(b.pos||0));
-    const box=document.createElement("div");box.className="prat";
-    const h=document.createElement("b");h.textContent=(name||"Sem prateleira")+" · "+books.length;
-    const t=document.createElement("div");t.className="tabua";t.dataset.p=name;
-    t.ondragover=e=>{e.preventDefault();t.classList.add("alvo")};t.ondragleave=()=>t.classList.remove("alvo");
-    t.ondrop=e=>{e.preventDefault();t.classList.remove("alvo");const over=books.find(x=>x===e.target.book);if(drag&&over!==drag)place(drag,name,over);drag=null};
-    for(const r of books){
-      const b=document.createElement("button"),txt=r.title||r.code||"?";
-      b.className="lomb"+(shown===r?" sel":"");b.textContent=txt;b.title=txt+(r.creator?" — "+r.creator:"");b.book=r;b.draggable=true;
-      let h=0;for(const c of txt)h=(h*31+c.charCodeAt(0))%360;b.style.background="hsl("+h+" 40% 32%)";
-      b.ondragstart=e=>{drag=r;e.dataTransfer.setData("text/plain",txt)};
-      b.onclick=()=>{show(r);drawShelves();$("cimg").scrollIntoView({block:"nearest"})};
-      t.append(b);
-    }
-    box.append(h,t);est.append(box);
+  const free=group("");
+  // Math.floor(..)+1: ao completar 20, já aparece a prateleira seguinte, vazia
+  for(let i=0;i<Math.floor(free.length/PORPRAT)+1;i++){
+    const part=free.slice(i*PORPRAT,(i+1)*PORPRAT);
+    est.append(shelfBox("Prateleira "+(i+1)+" · "+part.length+"/"+PORPRAT,"",part));
   }
+  for(const name of shelfNames()){const books=group(name);est.append(shelfBox(name+" · "+books.length,name,books))}
 }
 $("rm").onclick=()=>{
   const name=$("rn").value.trim(),n=Math.floor(+$("rq").value);
@@ -229,7 +242,7 @@ function show(r,busy){
   p(r.code||"","small");
   if(rooms.length){
     const l=document.createElement("label");l.textContent="Prateleira: ";const sel=document.createElement("select");sel.id="csel";
-    sel.append(new Option("Sem prateleira",""));shelfNames().forEach(n=>sel.append(new Option(n,n)));sel.value=shelfOf(r);
+    sel.append(new Option("Biblioteca (automática)",""));shelfNames().forEach(n=>sel.append(new Option(n,n)));sel.value=shelfOf(r);
     sel.onchange=()=>place(r,sel.value);l.append(sel);info.append(l);
   }
   const url=r.cover||(r.status==="encontrado"&&r.isbn?"https://covers.openlibrary.org/b/isbn/"+r.code+"-M.jpg?default=false":"");
@@ -252,7 +265,8 @@ function addCode(d,src){
   if(k>=0){show(rows[k]);msg("Código "+d+" já está na linha "+(k+1)+". Se for outro exemplar, ajuste a quantidade.");return}
   const isbn=isbnValid(d);
   const r=addRow({code:d,isbn,type:!isbn&&d.startsWith("977")?"hq":"book",status:isbn?"pendente":"sem ISBN",src});
-  flash();msg("Linha "+rows.length+": "+d+(isbn?"":" (não é ISBN: preencha o título)"));
+  flash();const n=group("").length;
+  msg("Linha "+rows.length+": "+d+(isbn?"":" (não é ISBN: preencha o título)")+(n%PORPRAT===0?" Prateleira "+n/PORPRAT+" completa: nova prateleira aberta.":""));
   show(r);
   if(isbn&&$("auto").checked)identify(r);
 }
