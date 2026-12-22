@@ -160,6 +160,7 @@ body{padding:8px}.trilho{height:min(60vh,440px)}.leitor .capa .img{width:200px;h
     <button id="csv" class="pri">Baixar planilha (CSV)</button>
     <button id="batch">Identificar pendentes</button>
     <button id="bt">Buscar ISBN por título</button>
+    <button id="rep">Juntar repetidos</button>
   </div>
   <div id="busca" hidden></div>
   <p class="note" id="cnt"></p>
@@ -174,7 +175,7 @@ body{padding:8px}.trilho{height:min(60vh,440px)}.leitor .capa .img{width:200px;h
     <p class="note">Baixe o backup ao fim de cada sessão: limpar os dados do navegador apaga a lista salva.</p>
   </details>
 </section>
-<p class="note">Versão de 22/12/2026 (f)</p>
+<p class="note">Versão de 22/12/2026 (g)</p>
 </main>
 <aside class="evo" aria-label="Progresso"><b id="total">0</b><small>escaneados</small>
   <div class="trilho" role="progressbar" aria-valuemin="0" aria-valuemax="20" id="trilho"><div id="fill"></div></div>
@@ -381,7 +382,8 @@ function show(r,busy){
 const CAMPOS={title:"Título",creator:"Autor(es)",publisher:"Editora",year:"Ano",pages:"Páginas",genre:"Gênero"};
 function extras(r,info,p){
   const versao=o=>[o.title,o.publisher,o.year].filter(Boolean).join(" · ");
-  const vistas=new Set([versao(r)]),outras=(r.opcoes||[]).filter(o=>!vistas.has(versao(o))&&vistas.add(versao(o)));
+  const id=o=>canon(o.title)+"|"+ed(o.publisher)+"|"+(o.year||"");
+  const vistas=new Set([id(r)]),outras=(r.opcoes||[]).filter(o=>!vistas.has(id(o))&&vistas.add(id(o)));
   if(outras.length){
     p("Outras versões deste ISBN:","small");
     for(const o of outras){const b=document.createElement("button");b.textContent=o.source+": "+versao(o);
@@ -434,7 +436,8 @@ $("add").onclick=()=>{
 };
 $("addt").onclick=()=>{
   const t=$("mt").value.trim();if(!t)return;
-  $("mt").value="";addRow({title:t,status:"sem código",src:"digitado"});msg("Adicionado pelo título: "+t);
+  $("mt").value="";const ja=rows.find(r=>mesmoLivro(r,{title:t}));if(ja){abrir(ja);msg("Esse livro já está na lista: "+ja.title);return}
+  addRow({title:t,status:"sem código",src:"digitado"});msg("Adicionado pelo título: "+t);
 };
 $("man").addEventListener("keydown",e=>{if(e.key==="Enter")$("add").click()});
 $("mt").addEventListener("keydown",e=>{if(e.key==="Enter")$("addt").click()});
@@ -543,7 +546,8 @@ function drawProgress(){
 /* ---------- planilha: importação e complemento ---------- */
 const plano=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 // "Yu Yu Hakusho - 1" e "Yu Yu Hakusho, Vol. 01" são o mesmo título
-const canon=t=>plano(t).replace(/\([^)]*\)/g," ").replace(/edicao( especial| de bolso)?|boku no hero(?! academia)/g," ").replace(/\b(especial|esp|volume|vol|numero|num|n)\b\.?|[º°#]/g," ").replace(/[^a-z0-9]+/g," ").trim().replace(/\b0+(\d)/g,"$1").replace(/ /g,"");
+const solto=t=>plano(t).replace(/\((?:vol(?:ume)?\.? *|n[º°]? *)?(\d+)\)/g," $1 ").replace(/\([^)]*\)/g," ");
+const canon=t=>solto(t).replace(/edicao especial|edicao(?! de bolso)|boku no hero(?! academia)/g," ").replace(/\b(especial|esp|volume|vol|numero|num|n)\b\.?|[º°#]/g," ").replace(/[^a-z0-9]+/g," ").trim().replace(/\b0+(\d)/g,"$1").replace(/ /g,"");
 // entre títulos iguais, a editora e o ano indicam a edição
 const ed=t=>plano(t).replace(/japorama.*/,"jbc").replace(/\beditora\b/g,"").trim();
 function melhores(lista,r){
@@ -568,7 +572,7 @@ function ligar(x,r){
 }
 // título sem volume, e o número do volume à parte
 function partes(t){
-  const p=plano(t).replace(/\([^)]*\)/g," ").replace(/edicao( especial| de bolso)?/g," ");
+  const p=solto(t).replace(/edicao especial|edicao(?! de bolso)/g," ");
   const nums=p.match(/\d+/g);
   const base=p.replace(/\d+/g," ").replace(/\b(especial|esp|volume|vol|numero|num|n)\b/g," ").split(/[^a-z]+/).filter(w=>w.length>2);
   return{vol:nums?String(+nums[nums.length-1]):"",base,junto:base.join("")};
@@ -586,6 +590,35 @@ function parecidas(r){
     return{x,nota};
   }).filter(p=>p.nota>=.5).sort((a,b)=>b.nota-a.nota).slice(0,5).map(p=>p.x);
 }
+const chave=t=>{const p=partes(t);return p.junto?p.junto+"#"+p.vol:canon(t)};
+const mesmoLivro=(a,b)=>a.code&&b.code?a.code===b.code:!!a.title&&!!b.title&&(canon(a.title)===canon(b.title)||chave(a.title)===chave(b.title));
+const mesmaEdicao=(a,b)=>!(a.year&&b.year&&a.year!==b.year)&&!(a.publisher&&b.publisher&&!ed(a.publisher).includes(ed(b.publisher))&&!ed(b.publisher).includes(ed(a.publisher)));
+function repetidos(){
+  const peso=r=>(r.unread?0:4)+(r.code?2:0)+(r.cover?1:0),ficam=[],pares=[];
+  for(const r of [...rows].sort((a,b)=>peso(b)-peso(a))){
+    const iguais=ficam.filter(x=>mesmoLivro(x,r));
+    if(iguais.length)pares.push({fica:iguais.find(x=>mesmaEdicao(x,r))||iguais[0],sai:r});else ficam.push(r);
+  }
+  return pares;
+}
+function juntar(fica,sai){
+  fica.extra={...sai.extra,...fica.extra};fill(fica,{code:sai.code,isbn:sai.isbn,title:sai.title,creator:sai.creator,publisher:sai.publisher,year:sai.year,pages:sai.pages,genre:sai.genre,cover:sai.cover,shelf:sai.shelf});
+  if(!sai.unread)fica.unread=false;
+  rows.splice(rows.indexOf(sai),1);if(shown===sai)shown=fica;
+}
+function revisarRepetidos(){
+  const box=$("busca"),pares=repetidos();box.hidden=false;box.textContent="";
+  const el=(tag,t,pai)=>{const e=document.createElement(tag);if(t)e.textContent=t;(pai||box).append(e);return e};
+  const desc=r=>[r.title,r.publisher,r.year,r.code].filter(Boolean).join(" · ");
+  if(!pares.length){el("p","Nenhum livro repetido encontrado.")}
+  else el("p",pares.length+" possíveis repetições. As marcadas têm editora e ano compatíveis; confira as outras, que podem ser edições diferentes.");
+  const marcas=pares.map(par=>{const l=el("label");l.style.cssText="display:flex;gap:8px;padding:4px 0;font-size:14px";const c=el("input","",l);c.type="checkbox";c.checked=mesmaEdicao(par.fica,par.sai);el("span","Remover: "+desc(par.sai)+" — fica: "+desc(par.fica),l);return{c,par}});
+  const acoes=el("div");acoes.className="row";
+  if(pares.length){const b=el("button","Juntar os marcados",acoes);b.className="pri";b.id="juntar";b.onclick=()=>{
+    const m=marcas.filter(x=>x.c.checked);m.forEach(x=>juntar(x.par.fica,x.par.sai));save();draw();box.hidden=true;msg(m.length+" repetições juntadas.")}}
+  el("button","Fechar",acoes).onclick=()=>box.hidden=true;
+}
+$("rep").onclick=revisarRepetidos;
 const COLS={codigo:"code",isbn:"code","codigo isbn":"code",titulo:"title",livro:"title",nome:"title",autor:"creator",autores:"creator",editora:"publisher",ano:"year","ano de publicacao":"year",paginas:"pages",genero:"genre",quantidade:"qty",prateleira:"shelf",fonte:"source",situacao:"status",origem:"src",data:"date",tipo:"type",capa:"cover"};
 function parseCSV(t){
   t=t.replace(/^\ufeff/,"");const sep=(t.split("\n")[0].split(";").length>t.split("\n")[0].split(",").length)?";":",";
@@ -640,15 +673,14 @@ function importTable(data){
     if(m&&+m[2]>=1&&+m[2]<=50){let y=rooms.find(z=>z.name.toLowerCase()===m[1].toLowerCase());
       if(!y)rooms.push(y={name:m[1],n:+m[2]});else if(y.n<+m[2])y.n=+m[2];o.shelf=y.name+"-"+m[2];localStorage.setItem(ROOMS,JSON.stringify(rooms))}
     const tipo=plano(o.type||o.extra["Formato"]);o.type=/quadrinho|hq|manga/.test(tipo)?"hq":tipo==="cd"?"cd":tipo==="vinil"?"vinyl":"book";
-    const sk=o.extra.Skoob; // cada edição do Skoob ocupa uma linha só
-    const x=o.code?rows.find(x=>x.code===o.code)||melhores(rows.filter(x=>!x.code&&canon(x.title)===canon(o.title)),o)[0]
-      :melhores(rows.filter(x=>canon(x.title)===canon(o.title)&&!(sk&&x.extra&&x.extra.Skoob&&x.extra.Skoob!==sk)),o)[0];
+    const sk=o.extra.Skoob; // edições diferentes (editora ou ano) continuam em linhas próprias
+    const x=melhores(rows.filter(x=>mesmoLivro(x,o)&&(!sk||!x.extra||!x.extra.Skoob||x.extra.Skoob===sk||mesmaEdicao(x,o))),o)[0];
     if(x){const e={...o.extra,...x.extra};delete o.type;delete o.status;delete o.src;delete o.date;fill(x,o);x.extra=e;juntos++;continue}
     const lido=o.src&&o.src!=="planilha"; // planilha baixada daqui volta como já escaneada
     rows.push({qty:1,title:"",creator:"",publisher:"",year:"",pages:"",genre:"",source:"",status:"da planilha",src:"planilha",date:"",...o,unread:!lido});
     novos++;
   }
-  save();draw();msg(novos+" linhas novas e "+juntos+" complementadas pela planilha. Veja na aba Minha estante.");
+  save();draw();msg(novos+" linhas novas e "+juntos+" complementadas pela planilha. Veja na aba Minha estante."+(repetidos().length?" Há possíveis repetições: use Juntar repetidos.":""));
 }
 $("imp").onclick=()=>$("impf").click();
 $("impf").onchange=async e=>{
