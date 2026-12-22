@@ -123,6 +123,7 @@ body{padding:8px}.trilho{height:min(60vh,440px)}.leitor .capa .img{width:200px;h
     <div class="row"><input id="man" placeholder="ISBN ou código de barras" style="flex:1"><button id="add">Adicionar</button></div>
     <div class="row"><input id="mt" placeholder="Título (livro sem código)" style="flex:1"><button id="addt">Adicionar pelo título</button></div>
     <label class="chk"><input type="checkbox" id="auto" checked> Identificar o livro a cada leitura</label>
+    <label class="chk"><input type="checkbox" id="outros"> A câmera também aceita códigos que não são ISBN (CDs, vinis, etiquetas)</label>
     <p class="note">Segure o verso do livro a 15–25 cm da câmera, sem reflexo. O sinal sonoro toca só quando o livro é identificado.</p>
   </details>
 </section>
@@ -169,6 +170,7 @@ body{padding:8px}.trilho{height:min(60vh,440px)}.leitor .capa .img{width:200px;h
     <p class="note">Baixe o backup ao fim de cada sessão: limpar os dados do navegador apaga a lista salva.</p>
   </details>
 </section>
+<p class="note">Versão de 22/12/2026 (b)</p>
 </main>
 <aside class="evo" aria-label="Progresso"><b id="total">0</b><small>escaneados</small>
   <div class="trilho" role="progressbar" aria-valuemin="0" aria-valuemax="20" id="trilho"><div id="fill"></div></div>
@@ -215,7 +217,7 @@ async function start(){
   if(!window.ZXing){msg("Biblioteca de leitura não carregada.",true);return}
   stop();
   const hints=new Map();
-  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A]);
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.UPC_A]);
   hints.set(ZXing.DecodeHintType.TRY_HARDER,true);
   reader=new ZXing.BrowserMultiFormatReader(hints,150);
   const video={width:{ideal:1280},height:{ideal:720}};
@@ -255,8 +257,15 @@ $("ph").onclick=()=>$("phf").click();
 $("phf").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)readPhoto(f)};
 
 /* ---------- leituras ---------- */
+let candidato="",candidatoT=0;
 function onCode(raw){
   const d=digits(raw),now=Date.now();
+  if(!isbnValid(d)){
+    if(!$("outros").checked){if(eanValid(d))msg("Ignorei o código "+d+": não é ISBN. Aproxime o código que começa com 978 ou 979.");return}
+  }
+  // o mesmo número precisa aparecer duas vezes seguidas, para evitar leitura errada
+  if(d!==candidato||now-candidatoT>2000){candidato=d;candidatoT=now;return}
+  candidatoT=now;
   if(d===last&&now-lastT<2500){lastT=now;return}
   last=d;lastT=now;
   if(!eanValid(d)&&!isbnValid(d))return; // ignora leituras com dígito verificador inválido
@@ -493,9 +502,9 @@ function drawProgress(){
 /* ---------- planilha: importação e complemento ---------- */
 const plano=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 // "Yu Yu Hakusho - 1" e "Yu Yu Hakusho, Vol. 01" são o mesmo título
-const canon=t=>plano(t).replace(/\([^)]*\)/g," ").replace(/\b(especial|esp|volume|vol|numero|num|n)\b\.?|[º°#]/g," ").replace(/[^a-z0-9]+/g," ").trim().replace(/\b0+(\d)/g,"$1");
+const canon=t=>plano(t).replace(/\([^)]*\)/g," ").replace(/edicao( especial| de bolso)?|boku no hero(?! academia)/g," ").replace(/\b(especial|esp|volume|vol|numero|num|n)\b\.?|[º°#]/g," ").replace(/[^a-z0-9]+/g," ").trim().replace(/\b0+(\d)/g,"$1").replace(/ /g,"");
 // entre títulos iguais, a editora e o ano indicam a edição
-const ed=t=>plano(t).replace(/\beditora\b/g,"").trim();
+const ed=t=>plano(t).replace(/japorama.*/,"jbc").replace(/\beditora\b/g,"").trim();
 function melhores(lista,r){
   const nota=x=>(ed(x.publisher)&&ed(r.publisher).includes(ed(x.publisher))?2:0)+(x.year&&x.year===r.year?1:0);
   const max=Math.max(0,...lista.map(nota));
@@ -777,6 +786,7 @@ $("clr").onclick=()=>{
 $("go").onclick=start;$("stop").onclick=()=>{stop();msg("Leitura parada.")};
 $("rf").onclick=()=>{stop();listDevices()};
 load();draw();listDevices();
+if($("auto").checked&&rows.some(r=>r.isbn&&(r.status==="pendente"||r.status==="não encontrado")))batch();
 </script>
 </body>
 </html>
