@@ -150,7 +150,7 @@ body{padding:8px}.trilho{height:min(60vh,440px)}.leitor .capa .img{width:200px;h
     <ul class="hist" id="pl"></ul>
   </div>
   <h2>Biblioteca virtual</h2>
-  <p class="note">20 livros por prateleira automática. Arraste as lombadas para reorganizar.</p>
+  <p class="note">20 livros por prateleira automática. Os da planilha ainda sem local aparecem à parte. Arraste as lombadas para reorganizar.</p>
   <div id="est"></div>
 </section>
 
@@ -174,7 +174,7 @@ body{padding:8px}.trilho{height:min(60vh,440px)}.leitor .capa .img{width:200px;h
     <p class="note">Baixe o backup ao fim de cada sessão: limpar os dados do navegador apaga a lista salva.</p>
   </details>
 </section>
-<p class="note">Versão de 22/12/2026 (e)</p>
+<p class="note">Versão de 22/12/2026 (f)</p>
 </main>
 <aside class="evo" aria-label="Progresso"><b id="total">0</b><small>escaneados</small>
   <div class="trilho" role="progressbar" aria-valuemin="0" aria-valuemax="20" id="trilho"><div id="fill"></div></div>
@@ -333,6 +333,11 @@ function drawShelves(){
   for(let i=0;i<Math.floor(free.length/PORPRAT)+1;i++){
     const part=free.slice(i*PORPRAT,(i+1)*PORPRAT);
     est.append(shelfBox("Prateleira "+(i+1)+" · "+part.length+"/"+PORPRAT,"",part));
+  }
+  const plan=rows.filter(r=>r.unread&&!shelfOf(r));
+  for(let i=0;i*PORPRAT<plan.length;i++){
+    const part=plan.slice(i*PORPRAT,(i+1)*PORPRAT);
+    est.append(shelfBox("Da planilha, ainda sem local · "+(i+1)+" ("+part.length+")","",part));
   }
   for(const name of shelfNames()){const books=group(name);est.append(shelfBox(name+" · "+books.length,name,books))}
 }
@@ -631,6 +636,9 @@ function importTable(data){
     if(o.code&&!ok&&!eanValid(code))o.extra["Código informado"]=o.code;
     o.code=ok||eanValid(code)?code:"";o.isbn=ok;
     if(!o.title&&!o.code)continue;
+    const m=String(o.shelf||"").trim().match(/^(.+?)\s*-\s*(\d+)$/);
+    if(m&&+m[2]>=1&&+m[2]<=50){let y=rooms.find(z=>z.name.toLowerCase()===m[1].toLowerCase());
+      if(!y)rooms.push(y={name:m[1],n:+m[2]});else if(y.n<+m[2])y.n=+m[2];o.shelf=y.name+"-"+m[2];localStorage.setItem(ROOMS,JSON.stringify(rooms))}
     const tipo=plano(o.type||o.extra["Formato"]);o.type=/quadrinho|hq|manga/.test(tipo)?"hq":tipo==="cd"?"cd":tipo==="vinil"?"vinyl":"book";
     const sk=o.extra.Skoob; // cada edição do Skoob ocupa uma linha só
     const x=o.code?rows.find(x=>x.code===o.code)||melhores(rows.filter(x=>!x.code&&canon(x.title)===canon(o.title)),o)[0]
@@ -640,7 +648,7 @@ function importTable(data){
     rows.push({qty:1,title:"",creator:"",publisher:"",year:"",pages:"",genre:"",source:"",status:"da planilha",src:"planilha",date:"",...o,unread:!lido});
     novos++;
   }
-  save();draw();msg(novos+" linhas novas e "+juntos+" complementadas pela planilha.");
+  save();draw();msg(novos+" linhas novas e "+juntos+" complementadas pela planilha. Veja na aba Minha estante.");
 }
 $("imp").onclick=()=>$("impf").click();
 $("impf").onchange=async e=>{
