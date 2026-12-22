@@ -70,6 +70,10 @@ details{margin-top:12px}summary{cursor:pointer}
 .cand div:nth-child(2){flex:1;min-width:0;font-size:14px}
 #pimg{max-width:100%;max-height:50vh;border-radius:8px}
 #sug label{display:flex;gap:8px;align-items:center;padding:4px 0;font-size:14px}
+#cinfo{width:100%}#cinfo>button{display:block;width:100%;margin:4px 0;text-align:left;font-size:13px}
+#cinfo details{text-align:left}#cinfo details input{width:100%;margin:2px 0;box-sizing:border-box}
+#cinfo a{font-size:13px;margin-right:10px}
+.hist li{cursor:pointer}
 .hist{list-style:none;padding:0;margin:0 0 14px;max-height:260px;overflow:auto}
 .hist li{padding:5px 0;border-bottom:1px solid var(--line);font-size:14px}
 [hidden]{display:none!important}
@@ -170,7 +174,7 @@ body{padding:8px}.trilho{height:min(60vh,440px)}.leitor .capa .img{width:200px;h
     <p class="note">Baixe o backup ao fim de cada sessão: limpar os dados do navegador apaga a lista salva.</p>
   </details>
 </section>
-<p class="note">Versão de 22/12/2026 (c)</p>
+<p class="note">Versão de 22/12/2026 (d)</p>
 </main>
 <aside class="evo" aria-label="Progresso"><b id="total">0</b><small>escaneados</small>
   <div class="trilho" role="progressbar" aria-valuemin="0" aria-valuemax="20" id="trilho"><div id="fill"></div></div>
@@ -364,10 +368,36 @@ function show(r,busy){
     sel.append(new Option("Biblioteca (automática)",""));shelfNames().forEach(n=>sel.append(new Option(n,n)));sel.value=shelfOf(r);
     sel.onchange=()=>place(r,sel.value);l.append(sel);info.append(l);
   }
-  const url=r.cover||(r.status==="encontrado"&&r.isbn?"https://covers.openlibrary.org/b/isbn/"+r.code+"-M.jpg?default=false":"");
+  if(!busy&&rows.includes(r))extras(r,info,p);
+  const url=r.cover||(r.isbn&&!busy?"https://covers.openlibrary.org/b/isbn/"+r.code+"-M.jpg?default=false":"");
   if(!url){box.textContent=busy?"buscando…":"o catálogo não tem a capa";return}
   const img=new Image();img.alt="Capa: "+r.title;img.referrerPolicy="no-referrer";img.onerror=()=>{box.textContent="o catálogo não tem a capa"};img.src=url;box.append(img);
 }
+const CAMPOS={title:"Título",creator:"Autor(es)",publisher:"Editora",year:"Ano",pages:"Páginas",genre:"Gênero"};
+function extras(r,info,p){
+  const versao=o=>[o.title,o.publisher,o.year].filter(Boolean).join(" · ");
+  const vistas=new Set([versao(r)]),outras=(r.opcoes||[]).filter(o=>!vistas.has(versao(o))&&vistas.add(versao(o)));
+  if(outras.length){
+    p("Outras versões deste ISBN:","small");
+    for(const o of outras){const b=document.createElement("button");b.textContent=o.source+": "+versao(o);
+      b.onclick=()=>{for(const k of [...Object.keys(CAMPOS),"cover"])if(o[k])r[k]=o[k];save();draw();show(r)};info.append(b)}
+  }
+  const faltam=Object.keys(CAMPOS).filter(k=>!r[k]).map(k=>CAMPOS[k].toLowerCase()).concat(r.cover?[]:["capa"]);
+  const d=document.createElement("details");d.open=!r.title;
+  const sm=document.createElement("summary");sm.textContent=faltam.length?"Completar informações (falta: "+faltam.join(", ")+")":"Corrigir informações";d.append(sm);
+  const gravar=()=>{if(r.title&&r.status!=="encontrado")r.status="preenchido à mão";save();draw()};
+  for(const k in CAMPOS){const i=document.createElement("input");i.placeholder=CAMPOS[k];i.setAttribute("aria-label",CAMPOS[k]);i.value=r[k]||"";i.dataset.campo=k;i.onchange=()=>{r[k]=i.value.trim();gravar()};d.append(i)}
+  const l=document.createElement("label");l.textContent="Foto da capa: ";const f=document.createElement("input");f.type="file";f.accept="image/*";f.id="cfoto";
+  f.onchange=async()=>{if(!f.files[0])return;try{r.cover=await reduzir(f.files[0],240,.7)}catch(e){msg("Não foi possível abrir a foto.",true);return}gravar();show(r)};l.append(f);d.append(l);
+  info.append(d);
+  if(r.isbn){
+    const again=document.createElement("button");again.textContent="Consultar este ISBN de novo";again.onclick=()=>identify(r);info.append(again);
+    for(const [nome,url] of [["Open Library","https://openlibrary.org/isbn/"+r.code],["Buscar na web","https://www.google.com/search?q=isbn+"+r.code],["CBL","https://www.cblservicos.org.br/isbn/pesquisa/"],["Cadastrar no Open Library","https://openlibrary.org/books/add"]]){
+      const a=document.createElement("a");a.textContent=nome;a.href=url;a.target="_blank";a.rel="noopener";info.append(a)}
+  }
+}
+// reabre qualquer livro no quadro do leitor
+function abrir(r){show(r);document.querySelector('[data-aba="a1"]').click()}
 async function identify(r){
   show(r,true);
   await lookup(r);
@@ -424,9 +454,9 @@ const ano=t=>(String(t||"").match(/\d{4}/)||[""])[0];
 async function doGoogle(r){
   if(googleOff)return null;
   try{
-    const j=await getJSON(gurl("q=isbn:"+r.code+"&maxResults=1")),v=j.items&&j.items[0]&&j.items[0].volumeInfo;
-    if(!v)return null;const im=v.imageLinks||{};
-    return{source:"Google Books",title:v.title+(v.subtitle?": "+v.subtitle:""),creator:(v.authors||[]).join("; "),publisher:v.publisher,year:ano(v.publishedDate),pages:v.pageCount?String(v.pageCount):"",genre:(v.categories||[]).join("; "),cover:(im.thumbnail||im.smallThumbnail||"").replace(/^http:/,"https:")};
+    const j=await getJSON(gurl("q=isbn:"+r.code+"&maxResults=5"));
+    const um=it=>{const v=it.volumeInfo,im=v.imageLinks||{};return{source:"Google Books",title:v.title+(v.subtitle?": "+v.subtitle:""),creator:(v.authors||[]).join("; "),publisher:v.publisher,year:ano(v.publishedDate),pages:v.pageCount?String(v.pageCount):"",genre:(v.categories||[]).join("; "),cover:(im.thumbnail||im.smallThumbnail||"").replace(/^http:/,"https:")}};
+    return j.items&&j.items.length?j.items.map(um):null;
   }catch(e){if(e.http===429)googleOff=true;throw e}
 }
 async function doOpenLibrary(r){
@@ -442,10 +472,10 @@ async function doCBL(r){
 }
 async function lookup(r){
   const res=await Promise.allSettled([doGoogle(r),doOpenLibrary(r),doCBL(r)]);
-  const achados=res.map(x=>x.value).filter(Boolean),found=achados.length>0;
+  const achados=res.map(x=>x.value).flat().filter(Boolean),found=achados.length>0;
   const failed=res.some((x,i)=>x.status==="rejected"&&i>0);
   for(const o of achados){const{source,...dados}=o;fill(r,dados)}
-  if(found){r.source=achados.map(x=>x.source).join(" + ");r.alt=achados.map(x=>x.title)}
+  if(found){r.source=[...new Set(achados.map(x=>x.source))].join(" + ");r.opcoes=achados;r.alt=achados.map(x=>x.title)}
   // falha de consulta não é o mesmo que livro inexistente
   r.status=found?"encontrado":failed||(googleOff&&gkey())?"pendente":"não encontrado";
   r.why=found?"":failed?"Uma das fontes não respondeu; tente de novo.":"Nem a CBL nem o Open Library têm este ISBN."+(googleOff?" O Google Books recusou a consulta"+(gkey()?" (limite).":" sem chave."):"");
@@ -479,7 +509,7 @@ function draw(){
   rows.forEach((r,i)=>{
     const tr=document.createElement("tr");
     const td=(n,c)=>{const e=document.createElement("td");if(n!=null)e.append(n);if(c)e.className=c;tr.append(e);return e};
-    td(String(i+1));td(r.code||"—");
+    td(String(i+1));const cod=td(r.code||"—");cod.title="Abrir este livro";cod.style.cursor="pointer";cod.onclick=()=>abrir(r);
     const sel=document.createElement("select");for(const k in TIPOS){const o=document.createElement("option");o.value=k;o.textContent=TIPOS[k];sel.append(o)}sel.value=r.type;sel.onchange=()=>{r.type=sel.value;save()};td(sel);
     const mk=k=>{const e=document.createElement("input");e.value=r[k]||"";e.setAttribute("aria-label",k);e.addEventListener("input",()=>{r[k]=e.value;save()});e.addEventListener("change",drawShelves);return e};
     const q=mk("qty");q.type="number";q.min=1;td(q,"q");
@@ -499,6 +529,7 @@ function drawProgress(){
   for(const r of [...lidos].sort((a,b)=>(b.ts||0)-(a.ts||0))){
     const li=document.createElement("li");
     li.textContent=(r.ts?new Date(r.ts).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):r.date)+" · "+(r.title||r.code)+" · "+r.status+(shelfOf(r)?" · "+shelfOf(r):"");
+    li.onclick=()=>abrir(r);
     h.append(li);
   }
   if(!lidos.length)h.textContent="Nenhuma leitura ainda.";
