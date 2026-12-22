@@ -1,4 +1,4 @@
-# Leitor de ISBN
+# Minha biblioteca
 
 Página estática que lê códigos de barras de livros pela câmera (celular ou webcam) e monta uma base de ISBN.
 
