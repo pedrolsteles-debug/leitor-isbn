@@ -170,7 +170,7 @@ body{padding:8px}.trilho{height:min(60vh,440px)}.leitor .capa .img{width:200px;h
     <p class="note">Baixe o backup ao fim de cada sessão: limpar os dados do navegador apaga a lista salva.</p>
   </details>
 </section>
-<p class="note">Versão de 22/12/2026 (b)</p>
+<p class="note">Versão de 22/12/2026 (c)</p>
 </main>
 <aside class="evo" aria-label="Progresso"><b id="total">0</b><small>escaneados</small>
   <div class="trilho" role="progressbar" aria-valuemin="0" aria-valuemax="20" id="trilho"><div id="fill"></div></div>
@@ -353,6 +353,11 @@ function show(r,busy){
   if(r.publisher||r.year)p([r.publisher,r.year].filter(Boolean).join(", "));
   p(r.code||"","small");
   if(r.why&&!busy)p(r.why,"small");
+  const sug=!busy&&r.code&&!r.unread&&r.status==="encontrado"&&!(r.extra&&Object.keys(r.extra).length)?parecidas(r):[];
+  if(sug.length){
+    p("É um destes da sua planilha?","small");
+    for(const x of sug){const b=document.createElement("button");b.textContent=[x.title,x.publisher,x.year].filter(Boolean).join(" · ");b.onclick=()=>{ligar(x,r);save();draw();show(x)};info.append(b)}
+  }
   if(r.extra&&r.extra.Skoob)p("Conferido com o seu Skoob.","small");
   if(rooms.length){
     const l=document.createElement("label");l.textContent="Prateleira: ";const sel=document.createElement("select");sel.id="csel";
@@ -515,12 +520,35 @@ function complete(r){
   let alvo=melhores(mesmo,r);
   // linhas repetidas da mesma edição (editora e ano iguais): fica a que tem capa
   if(alvo.length>1&&r.year&&alvo.every(x=>x.year===r.year&&ed(x.publisher)===ed(alvo[0].publisher)))alvo=[alvo.find(x=>x.cover)||alvo[0]];
-  if(!c||alvo.length!==1)return r; // sem correspondência única, não funde
-  const x=alvo[0];
-  fill(x,{creator:r.creator,publisher:r.publisher,year:r.year,pages:r.pages,genre:r.genre,cover:r.cover,source:r.source});
-  Object.assign(x,{code:r.code,isbn:r.isbn,status:r.status,src:r.src,ts:r.ts,date:r.date,shelf:r.shelf,unread:false});
+  if(!c||alvo.length!==1)return r; // sem correspondência única, não funde: o painel oferece as parecidas
+  return ligar(alvo[0],r);
+}
+// junta a leitura (r) à linha da planilha (x): o que já estava em x prevalece
+function ligar(x,r){
+  fill(x,{title:r.title,creator:r.creator,publisher:r.publisher,year:r.year,pages:r.pages,genre:r.genre,cover:r.cover,source:r.source});
+  Object.assign(x,{code:r.code,isbn:r.isbn,status:r.status,src:r.src,ts:r.ts,date:r.date,shelf:r.shelf||x.shelf,unread:false});
   rows.splice(rows.indexOf(r),1);if(shown===r)show(x);
   msg("Planilha complementada: "+x.title);return x;
+}
+// título sem volume, e o número do volume à parte
+function partes(t){
+  const p=plano(t).replace(/\([^)]*\)/g," ").replace(/edicao( especial| de bolso)?/g," ");
+  const nums=p.match(/\d+/g);
+  const base=p.replace(/\d+/g," ").replace(/\b(especial|esp|volume|vol|numero|num|n)\b/g," ").split(/[^a-z]+/).filter(w=>w.length>2);
+  return{vol:nums?String(+nums[nums.length-1]):"",base,junto:base.join("")};
+}
+function parecidas(r){
+  const alvos=[r.title,...(r.alt||[])].filter(Boolean).map(partes);
+  return rows.filter(x=>x!==r&&x.unread&&!x.code&&x.title).map(x=>{
+    const b=partes(x.title);let nota=0;
+    for(const a of alvos){
+      if(a.vol!==b.vol||!a.junto||!b.junto)continue; // volume diferente nunca é o mesmo livro
+      const comuns=a.base.filter(w=>b.base.includes(w)).length;
+      nota=Math.max(nota,a.junto===b.junto?1:(a.junto.includes(b.junto)||b.junto.includes(a.junto))&&Math.min(a.junto.length,b.junto.length)>=4?.8:comuns/Math.max(a.base.length,b.base.length));
+    }
+    if(nota>=.5){if(ed(x.publisher)&&ed(r.publisher).includes(ed(x.publisher)))nota+=.2;if(x.year&&x.year===r.year)nota+=.1}
+    return{x,nota};
+  }).filter(p=>p.nota>=.5).sort((a,b)=>b.nota-a.nota).slice(0,5).map(p=>p.x);
 }
 const COLS={codigo:"code",isbn:"code","codigo isbn":"code",titulo:"title",livro:"title",nome:"title",autor:"creator",autores:"creator",editora:"publisher",ano:"year","ano de publicacao":"year",paginas:"pages",genero:"genre",quantidade:"qty",prateleira:"shelf",fonte:"source",situacao:"status",origem:"src",data:"date",tipo:"type",capa:"cover"};
 function parseCSV(t){
