@@ -114,6 +114,10 @@ body{padding:8px}.trilho{height:min(60vh,440px)}.leitor .capa .img{width:200px;h
     </div>
     <div class="capa" aria-live="polite"><div class="img" id="cimg">capa</div><div id="cinfo"><p>O último livro escaneado aparece aqui.</p></div></div>
   </div>
+  <details><summary>Chave do Google Books (recomendada)</summary>
+    <div class="row"><input id="gkey" type="password" placeholder="Cole aqui a sua chave de API" style="flex:1" autocomplete="off" aria-label="Chave do Google Books"><button id="gsave">Salvar e testar</button></div>
+    <p class="note">Sem chave, o Google Books está recusando as consultas. A chave fica só neste navegador e não entra no backup.</p>
+  </details>
   <details><summary>Outras formas de registrar</summary>
     <div class="row"><button id="ph">Ler de uma foto</button><input type="file" id="phf" accept="image/*" capture="environment" hidden></div>
     <div class="row"><input id="man" placeholder="ISBN ou código de barras" style="flex:1"><button id="add">Adicionar</button></div>
@@ -339,6 +343,7 @@ function show(r,busy){
   if(r.creator)p(r.creator);
   if(r.publisher||r.year)p([r.publisher,r.year].filter(Boolean).join(", "));
   p(r.code||"","small");
+  if(r.why&&!busy)p(r.why,"small");
   if(r.extra&&r.extra.Skoob)p("Conferido com o seu Skoob.","small");
   if(rooms.length){
     const l=document.createElement("label");l.textContent="Prateleira: ";const sel=document.createElement("select");sel.id="csel";
@@ -387,30 +392,49 @@ $("mt").addEventListener("keydown",e=>{if(e.key==="Enter")$("addt").click()});
 
 /* ---------- identificação ---------- */
 let googleOff=false;
-async function getJSON(u){const r=await fetch(u,{signal:AbortSignal.timeout(8000)});if(!r.ok){const e=new Error("HTTP "+r.status);e.http=r.status;throw e}return r.json()}
+const gkey=()=>localStorage.getItem(KEY+".gkey")||"";
+const gurl=q=>"https://www.googleapis.com/books/v1/volumes?"+q+(gkey()?"&key="+encodeURIComponent(gkey()):"");
+$("gkey").value=gkey();
+$("gsave").onclick=async()=>{
+  localStorage.setItem(KEY+".gkey",$("gkey").value.trim());googleOff=false;
+  if(!gkey()){msg("Chave removida.");return}
+  msg("Testando a chave…");
+  try{await getJSON(gurl("q=isbn:9788576573135&maxResults=1"));msg("Chave aceita. Toque em Identificar pendentes, na aba Planilha.")}
+  catch(e){msg("O Google recusou a chave ("+e.message+"). Confira se a Books API está ativada no projeto.",true)}
+};
+async function getJSON(u,prazo){const r=await fetch(u,{signal:AbortSignal.timeout(prazo||8000)});if(!r.ok){const e=new Error("HTTP "+r.status);e.http=r.status;throw e}return r.json()}
 const fill=(r,o)=>{for(const k in o)if(!r[k]&&o[k])r[k]=o[k]}; // nunca sobrescreve o que foi digitado
+// títulos da CBL vêm às vezes todos em maiúsculas
+const caixa=t=>t&&t===t.toUpperCase()?t.toLowerCase().replace(/(^|[\s:(.-])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase()):t;
+const ano=t=>(String(t||"").match(/\d{4}/)||[""])[0];
+async function doGoogle(r){
+  if(googleOff)return null;
+  try{
+    const j=await getJSON(gurl("q=isbn:"+r.code+"&maxResults=1")),v=j.items&&j.items[0]&&j.items[0].volumeInfo;
+    if(!v)return null;const im=v.imageLinks||{};
+    return{source:"Google Books",title:v.title+(v.subtitle?": "+v.subtitle:""),creator:(v.authors||[]).join("; "),publisher:v.publisher,year:ano(v.publishedDate),pages:v.pageCount?String(v.pageCount):"",genre:(v.categories||[]).join("; "),cover:(im.thumbnail||im.smallThumbnail||"").replace(/^http:/,"https:")};
+  }catch(e){if(e.http===429)googleOff=true;throw e}
+}
+async function doOpenLibrary(r){
+  const v=(await getJSON("https://openlibrary.org/api/books?bibkeys=ISBN:"+r.code+"&format=json&jscmd=data"))["ISBN:"+r.code];
+  return v?{source:"Open Library",title:v.title,creator:(v.authors||[]).map(a=>a.name).join("; "),publisher:((v.publishers||[])[0]||{}).name,year:ano(v.publish_date),pages:v.number_of_pages?String(v.number_of_pages):"",cover:(v.cover||{}).medium}:null;
+}
+async function doCBL(r){
+  try{
+    const v=await getJSON("https://brasilapi.com.br/api/isbn/v1/"+r.code,20000);
+    // o primeiro nome é o autor; os demais costumam ser tradutores e equipe
+    return v&&v.title?{source:v.provider==="cbl"?"CBL":"BrasilAPI",title:caixa(v.title+(v.subtitle?": "+v.subtitle:"")),creator:caixa((v.authors||[])[0]),publisher:v.publisher,year:v.year?String(v.year):"",pages:v.page_count?String(v.page_count):"",genre:(v.subjects||[]).join("; "),cover:v.cover_url}:null;
+  }catch(e){if(e.http===404||e.http===400)return null;throw e}
+}
 async function lookup(r){
-  let found=false,failed=false;
-  if(!googleOff){
-    try{
-      const j=await getJSON("https://www.googleapis.com/books/v1/volumes?q=isbn:"+r.code+"&maxResults=1");
-      const v=j.items&&j.items[0]&&j.items[0].volumeInfo;
-      if(v){const im=v.imageLinks||{};fill(r,{cover:(im.thumbnail||im.smallThumbnail||"").replace(/^http:/,"https:")});fill(r,{title:v.title+(v.subtitle?": "+v.subtitle:""),creator:(v.authors||[]).join("; "),publisher:v.publisher,year:(v.publishedDate||"").slice(0,4),pages:v.pageCount?String(v.pageCount):"",genre:(v.categories||[]).join("; ")});r.source="Google Books";found=true}
-    }catch(e){failed=true;if(e.http===429)googleOff=true}
-  }else failed=true;
-  if(!found){
-    try{
-      const j=await getJSON("https://openlibrary.org/api/books?bibkeys=ISBN:"+r.code+"&format=json&jscmd=data");
-      const v=j["ISBN:"+r.code];
-      if(v){fill(r,{cover:(v.cover||{}).medium});fill(r,{title:v.title,creator:(v.authors||[]).map(a=>a.name).join("; "),publisher:((v.publishers||[])[0]||{}).name,year:((v.publish_date||"").match(/\d{4}/)||[""])[0],pages:v.number_of_pages?String(v.number_of_pages):""});r.source="Open Library";found=true}
-    }catch(e){failed=true}
-  }
+  const res=await Promise.allSettled([doGoogle(r),doOpenLibrary(r),doCBL(r)]);
+  const achados=res.map(x=>x.value).filter(Boolean),found=achados.length>0;
+  const failed=res.some((x,i)=>x.status==="rejected"&&i>0);
+  for(const o of achados){const{source,...dados}=o;fill(r,dados)}
+  if(found){r.source=achados.map(x=>x.source).join(" + ");r.alt=achados.map(x=>x.title)}
   // falha de consulta não é o mesmo que livro inexistente
-  r.status=found?"encontrado":failed?"pendente":"não encontrado";
-  if(found&&!r.cover){
-    try{const j=await getJSON("https://openlibrary.org/api/books?bibkeys=ISBN:"+r.code+"&format=json&jscmd=data");
-      fill(r,{cover:((j["ISBN:"+r.code]||{}).cover||{}).medium})}catch(e){}
-  }
+  r.status=found?"encontrado":failed||(googleOff&&gkey())?"pendente":"não encontrado";
+  r.why=found?"":failed?"Uma das fontes não respondeu; tente de novo.":"Nem a CBL nem o Open Library têm este ISBN."+(googleOff?" O Google Books recusou a consulta"+(gkey()?" (limite).":" sem chave."):"");
 }
 async function batch(){
   if(running){running=false;$("batch").disabled=true;return}
@@ -478,7 +502,7 @@ function melhores(lista,r){
   return lista.filter(x=>nota(x)===max);
 }
 function complete(r){
-  const c=canon(r.title),mesmo=rows.filter(x=>x!==r&&x.unread&&!x.code&&canon(x.title)===c);
+  const nomes=[r.title,...(r.alt||[])].map(canon).filter(Boolean),c=nomes[0],mesmo=rows.filter(x=>x!==r&&x.unread&&!x.code&&nomes.includes(canon(x.title)));
   let alvo=melhores(mesmo,r);
   // linhas repetidas da mesma edição (editora e ano iguais): fica a que tem capa
   if(alvo.length>1&&r.year&&alvo.every(x=>x.year===r.year&&ed(x.publisher)===ed(alvo[0].publisher)))alvo=[alvo.find(x=>x.cover)||alvo[0]];
@@ -570,7 +594,7 @@ async function candidatos(r){
   for(const comAutor of r.creator?[true,false]:[false]){
     try{
       const q='intitle:"'+limpo(r.title)+'"'+(comAutor?' inauthor:"'+limpo(r.creator)+'"':"");
-      const j=await getJSON("https://www.googleapis.com/books/v1/volumes?maxResults=8&q="+encodeURIComponent(q));
+      const j=await getJSON(gurl("maxResults=8&q="+encodeURIComponent(q)));
       for(const it of j.items||[]){const v=it.volumeInfo||{},ids=v.industryIdentifiers||[],id=ids.find(x=>x.type==="ISBN_13")||ids.find(x=>x.type==="ISBN_10");
         if(id){const im=v.imageLinks||{};add({code:digits(id.identifier),title:v.title+(v.subtitle?": "+v.subtitle:""),creator:(v.authors||[]).join("; "),publisher:v.publisher||"",year:(v.publishedDate||"").slice(0,4),pages:v.pageCount?String(v.pageCount):"",cover:(im.thumbnail||im.smallThumbnail||"").replace(/^http:/,"https:"),source:"Google Books"})}}
     }catch(e){falhas++}

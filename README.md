@@ -5,7 +5,7 @@ Página estática que lê códigos de barras de livros pela câmera (celular ou 
 ## Uso
 1. Abra a página publicada (GitHub Pages) e permita a câmera.
 2. **Iniciar leitura** para ler pelo vídeo, ou **Ler de uma foto**.
-3. **Identificar pendentes** consulta o Google Books e, na falta, o Open Library.
+3. **Identificar pendentes** consulta a CBL (via BrasilAPI), o Open Library e o Google Books. O Google Books pede uma chave própria, informada na aba Leitor e guardada só no navegador.
 4. **Baixar base (CSV)** ou **Baixar backup (JSON)**.
 
 ## Dados e privacidade
