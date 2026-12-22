@@ -174,7 +174,7 @@ body{padding:8px}.trilho{height:min(60vh,440px)}.leitor .capa .img{width:200px;h
     <p class="note">Baixe o backup ao fim de cada sessão: limpar os dados do navegador apaga a lista salva.</p>
   </details>
 </section>
-<p class="note">Versão de 22/12/2026 (d)</p>
+<p class="note">Versão de 22/12/2026 (e)</p>
 </main>
 <aside class="evo" aria-label="Progresso"><b id="total">0</b><small>escaneados</small>
   <div class="trilho" role="progressbar" aria-valuemin="0" aria-valuemax="20" id="trilho"><div id="fill"></div></div>
@@ -461,7 +461,7 @@ async function doGoogle(r){
 }
 async function doOpenLibrary(r){
   const v=(await getJSON("https://openlibrary.org/api/books?bibkeys=ISBN:"+r.code+"&format=json&jscmd=data"))["ISBN:"+r.code];
-  return v?{source:"Open Library",title:v.title,creator:(v.authors||[]).map(a=>a.name).join("; "),publisher:((v.publishers||[])[0]||{}).name,year:ano(v.publish_date),pages:v.number_of_pages?String(v.number_of_pages):"",cover:(v.cover||{}).medium}:null;
+  return v?{source:"Open Library",title:v.title,creator:(v.authors||[]).slice(0,3).map(a=>a.name).join("; "),publisher:((v.publishers||[])[0]||{}).name,year:ano(v.publish_date),pages:v.number_of_pages?String(v.number_of_pages):"",cover:(v.cover||{}).medium}:null;
 }
 async function doCBL(r){
   try{
