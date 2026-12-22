@@ -64,6 +64,10 @@ details{margin-top:12px}summary{cursor:pointer}
 .evo b{font-size:26px}.evo small{font-size:11px;text-align:center}
 .trilho{width:22px;height:min(60vh,440px);border:2px solid #f6efdf;border-radius:12px;background:rgba(0,0,0,.45);display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
 #fill{background:linear-gradient(#ffd27a,#c9772f);height:0;transition:height .3s}
+#busca{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--paper);margin:8px 0}
+.cand{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:8px 0}
+.cand img,.cand .sc{width:44px;height:64px;object-fit:contain;flex:none;background:#efe6d5;font-size:10px;text-align:center}
+.cand div:nth-child(2){flex:1;min-width:0;font-size:14px}
 .hist{list-style:none;padding:0;margin:0 0 14px;max-height:260px;overflow:auto}
 .hist li{padding:5px 0;border-bottom:1px solid var(--line);font-size:14px}
 [hidden]{display:none!important}
@@ -124,7 +128,9 @@ details{margin-top:12px}summary{cursor:pointer}
     <button id="imp">Importar planilha (XLSX ou CSV)</button><input type="file" id="impf" accept=".xlsx,.csv" hidden>
     <button id="csv" class="pri">Baixar planilha (CSV)</button>
     <button id="batch">Identificar pendentes</button>
+    <button id="bt">Buscar ISBN por título</button>
   </div>
+  <div id="busca" hidden></div>
   <p class="note" id="cnt"></p>
   <div class="wrap"><table id="tb"><thead><tr><th>Nº</th><th>Código</th><th>Tipo</th><th>Qtd.</th><th>Título</th><th>Autor(es)</th><th>Editora</th><th>Ano</th><th>Gênero</th><th>Situação</th><th></th></tr></thead><tbody></tbody></table></div>
   <details><summary>Cópia de segurança e limpeza</summary>
@@ -514,6 +520,64 @@ $("impf").onchange=async e=>{
     importTable(data);
   }catch(x){msg("Não foi possível importar a planilha: "+x.message,true);alert("Não foi possível importar a planilha: "+x.message)}
 };
+
+/* ---------- busca de ISBN por título e autor (uma linha por vez, com confirmação) ---------- */
+const pulados=new Set();
+async function candidatos(r){
+  const out=[],limpo=t=>String(t||"").replace(/["]/g," ").trim();
+  let falhas=0;
+  const add=c=>{if(isbnValid(c.code)&&!out.some(x=>x.code===c.code))out.push(c)};
+  for(const comAutor of r.creator?[true,false]:[false]){
+    try{
+      const q='intitle:"'+limpo(r.title)+'"'+(comAutor?' inauthor:"'+limpo(r.creator)+'"':"");
+      const j=await getJSON("https://www.googleapis.com/books/v1/volumes?maxResults=8&q="+encodeURIComponent(q));
+      for(const it of j.items||[]){const v=it.volumeInfo||{},ids=v.industryIdentifiers||[],id=ids.find(x=>x.type==="ISBN_13")||ids.find(x=>x.type==="ISBN_10");
+        if(id){const im=v.imageLinks||{};add({code:digits(id.identifier),title:v.title+(v.subtitle?": "+v.subtitle:""),creator:(v.authors||[]).join("; "),publisher:v.publisher||"",year:(v.publishedDate||"").slice(0,4),pages:v.pageCount?String(v.pageCount):"",cover:(im.thumbnail||im.smallThumbnail||"").replace(/^http:/,"https:"),source:"Google Books"})}}
+    }catch(e){falhas++}
+    if(out.length)break;
+  }
+  if(!out.length){
+    try{
+      const j=await getJSON("https://openlibrary.org/search.json?limit=5&fields=title,author_name,isbn&title="+encodeURIComponent(r.title));
+      // o Open Library agrupa edições: não dá para saber editora e ano de cada ISBN
+      for(const d of j.docs||[])for(const i of (d.isbn||[]).filter(x=>x.length===13).slice(0,4))
+        add({code:i,title:d.title,creator:(d.author_name||[]).join("; "),publisher:"",year:"",pages:"",cover:"https://covers.openlibrary.org/b/isbn/"+i+"-S.jpg?default=false",source:"Open Library"});
+    }catch(e){falhas++}
+  }
+  // primeiro as que batem com a editora e o ano da planilha
+  const nota=c=>(r.publisher&&plano(c.publisher).includes(plano(r.publisher).replace(/^editora /,""))?2:0)+(r.year&&c.year===r.year?1:0);
+  return{lista:out.sort((a,b)=>nota(b)-nota(a)).slice(0,8),falhou:!out.length&&falhas>0};
+}
+async function buscar(){
+  const box=$("busca");box.hidden=false;box.textContent="";
+  const semCodigo=rows.filter(r=>!r.code&&(r.title||"").trim()),fila=semCodigo.filter(r=>!pulados.has(r)),r=fila[0];
+  const el=(tag,t,pai)=>{const e=document.createElement(tag);if(t)e.textContent=t;(pai||box).append(e);return e};
+  const botao=(t,f,pai)=>{const b=el("button",t,pai);b.onclick=f;return b};
+  const fechar=()=>{box.hidden=true;pulados.clear()};
+  if(!r){el("p",semCodigo.length?"Fim da fila. Linhas puladas: "+semCodigo.length+".":"Todas as linhas com título já têm código.");botao("Fechar",fechar);return}
+  el("p","Faltam "+fila.length+". Na sua planilha:");
+  el("b",[r.title,r.creator,r.publisher,r.year].filter(Boolean).join(" · "));
+  const acoes=el("div");acoes.className="row";
+  botao("Pular",()=>{pulados.add(r);buscar()},acoes);botao("Encerrar",fechar,acoes);
+  const info=el("p","Procurando…");
+  const{lista,falhou}=await candidatos(r);
+  if(!info.isConnected)return; // a pessoa já passou para outra linha
+  if(falhou){info.textContent="A consulta falhou (sem internet ou limite do serviço). ";botao("Tentar de novo",buscar,info);return}
+  info.textContent=lista.length?"Confira o ISBN no seu exemplar e escolha a edição:":"Nenhuma edição com ISBN encontrada.";
+  for(const c of lista){
+    const d=el("div");d.className="cand";
+    if(c.cover){const img=el("img","",d);img.alt="";img.referrerPolicy="no-referrer";img.onerror=()=>{const x=document.createElement("span");x.className="sc";x.textContent="sem capa";img.replaceWith(x)};img.src=c.cover}else el("span","sem capa",d).className="sc";
+    const t=el("div","",d);el("b",c.title,t);el("div",c.creator,t);el("div",[c.publisher||"editora não informada",c.year||"ano não informado","ISBN "+c.code].join(" · "),t);
+    botao("É esta",()=>{
+      if(rows.some(x=>x!==r&&x.code===c.code)){msg("O ISBN "+c.code+" já está em outra linha.",true);return}
+      // o título e o que já estava preenchido permanecem como na planilha
+      fill(r,{creator:c.creator,publisher:c.publisher,year:c.year,pages:c.pages,cover:c.cover});
+      Object.assign(r,{code:c.code,isbn:true,status:"encontrado",source:c.source+" (busca por título)"});
+      save();draw();msg("ISBN "+c.code+" gravado em: "+r.title);buscar();
+    },d);
+  }
+}
+$("bt").onclick=buscar;
 
 /* ---------- abas ---------- */
 document.querySelectorAll("[data-aba]").forEach(b=>b.onclick=()=>document.querySelectorAll("[data-aba]").forEach(o=>{
