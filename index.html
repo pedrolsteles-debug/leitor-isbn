@@ -339,14 +339,15 @@ function show(r,busy){
   if(r.creator)p(r.creator);
   if(r.publisher||r.year)p([r.publisher,r.year].filter(Boolean).join(", "));
   p(r.code||"","small");
+  if(r.extra&&r.extra.Skoob)p("Conferido com o seu Skoob.","small");
   if(rooms.length){
     const l=document.createElement("label");l.textContent="Prateleira: ";const sel=document.createElement("select");sel.id="csel";
     sel.append(new Option("Biblioteca (automática)",""));shelfNames().forEach(n=>sel.append(new Option(n,n)));sel.value=shelfOf(r);
     sel.onchange=()=>place(r,sel.value);l.append(sel);info.append(l);
   }
   const url=r.cover||(r.status==="encontrado"&&r.isbn?"https://covers.openlibrary.org/b/isbn/"+r.code+"-M.jpg?default=false":"");
-  if(!url){box.textContent=busy?"buscando…":"sem capa";return}
-  const img=new Image();img.alt="Capa: "+r.title;img.referrerPolicy="no-referrer";img.onerror=()=>{box.textContent="sem capa"};img.src=url;box.append(img);
+  if(!url){box.textContent=busy?"buscando…":"o catálogo não tem a capa";return}
+  const img=new Image();img.alt="Capa: "+r.title;img.referrerPolicy="no-referrer";img.onerror=()=>{box.textContent="o catálogo não tem a capa"};img.src=url;box.append(img);
 }
 async function identify(r){
   show(r,true);
@@ -364,7 +365,7 @@ function addRow(o){
 function addCode(d,src){
   const k=rows.findIndex(r=>r.code===d);
   if(k>=0&&rows[k].unread){const r=rows[k];r.unread=false;r.ts=Date.now();r.date=today();r.src=src;r.shelf=target()||r.shelf;save();draw();flash();show(r);msg("Livro da planilha conferido: "+(r.title||d));if($("auto").checked)identify(r);return}
-  if(k>=0){show(rows[k]);msg("Código "+d+" já está na linha "+(k+1)+". Se for outro exemplar, ajuste a quantidade.");return}
+  if(k>=0){show(rows[k]);if(rows[k].isbn&&!rows[k].cover&&$("auto").checked)identify(rows[k]);msg("Código "+d+" já está na linha "+(k+1)+". Se for outro exemplar, ajuste a quantidade.");return}
   const isbn=isbnValid(d);
   const r=addRow({code:d,isbn,type:!isbn&&d.startsWith("977")?"hq":"book",status:isbn?"pendente":"sem ISBN",src});
   flash();const n=group("").length;
@@ -406,6 +407,10 @@ async function lookup(r){
   }
   // falha de consulta não é o mesmo que livro inexistente
   r.status=found?"encontrado":failed?"pendente":"não encontrado";
+  if(found&&!r.cover){
+    try{const j=await getJSON("https://openlibrary.org/api/books?bibkeys=ISBN:"+r.code+"&format=json&jscmd=data");
+      fill(r,{cover:((j["ISBN:"+r.code]||{}).cover||{}).medium})}catch(e){}
+  }
 }
 async function batch(){
   if(running){running=false;$("batch").disabled=true;return}
@@ -464,9 +469,19 @@ function drawProgress(){
 /* ---------- planilha: importação e complemento ---------- */
 const plano=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 // "Yu Yu Hakusho - 1" e "Yu Yu Hakusho, Vol. 01" são o mesmo título
-const canon=t=>plano(t).replace(/\b(volume|vol|numero|num|n)\b\.?|[º°#]/g," ").replace(/[^a-z0-9]+/g," ").trim().replace(/\b0+(\d)/g,"$1");
+const canon=t=>plano(t).replace(/\([^)]*\)/g," ").replace(/\b(especial|esp|volume|vol|numero|num|n)\b\.?|[º°#]/g," ").replace(/[^a-z0-9]+/g," ").trim().replace(/\b0+(\d)/g,"$1");
+// entre títulos iguais, a editora e o ano indicam a edição
+function melhores(lista,r){
+  const ed=t=>plano(t).replace(/\beditora\b/g,"").trim();
+  const nota=x=>(ed(x.publisher)&&ed(r.publisher).includes(ed(x.publisher))?2:0)+(x.year&&x.year===r.year?1:0);
+  const max=Math.max(0,...lista.map(nota));
+  return lista.filter(x=>nota(x)===max);
+}
 function complete(r){
-  const c=canon(r.title),alvo=rows.filter(x=>x.unread&&!x.code&&canon(x.title)===c);
+  const c=canon(r.title),mesmo=rows.filter(x=>x!==r&&x.unread&&!x.code&&canon(x.title)===c);
+  let alvo=melhores(mesmo,r);
+  // linhas repetidas da mesma edição (editora e ano iguais): fica a que tem capa
+  if(alvo.length>1&&r.year&&alvo.every(x=>x.year===r.year&&plano(x.publisher)===plano(alvo[0].publisher)))alvo=[alvo.find(x=>x.cover)||alvo[0]];
   if(!c||alvo.length!==1)return r; // sem correspondência única, não funde
   const x=alvo[0];
   fill(x,{creator:r.creator,publisher:r.publisher,year:r.year,pages:r.pages,genre:r.genre,cover:r.cover,source:r.source});
@@ -474,7 +489,7 @@ function complete(r){
   rows.splice(rows.indexOf(r),1);if(shown===r)show(x);
   msg("Planilha complementada: "+x.title);return x;
 }
-const COLS={codigo:"code",isbn:"code","codigo isbn":"code",titulo:"title",livro:"title",nome:"title",autor:"creator",autores:"creator",editora:"publisher",ano:"year","ano de publicacao":"year",paginas:"pages",genero:"genre",quantidade:"qty",prateleira:"shelf",fonte:"source",situacao:"status",origem:"src",data:"date",tipo:"type"};
+const COLS={codigo:"code",isbn:"code","codigo isbn":"code",titulo:"title",livro:"title",nome:"title",autor:"creator",autores:"creator",editora:"publisher",ano:"year","ano de publicacao":"year",paginas:"pages",genero:"genre",quantidade:"qty",prateleira:"shelf",fonte:"source",situacao:"status",origem:"src",data:"date",tipo:"type",capa:"cover"};
 function parseCSV(t){
   t=t.replace(/^\ufeff/,"");const sep=(t.split("\n")[0].split(";").length>t.split("\n")[0].split(",").length)?";":",";
   const out=[];let row=[],cel="",q=false;
@@ -525,7 +540,9 @@ function importTable(data){
     o.code=ok||eanValid(code)?code:"";o.isbn=ok;
     if(!o.title&&!o.code)continue;
     const tipo=plano(o.type||o.extra["Formato"]);o.type=/quadrinho|hq|manga/.test(tipo)?"hq":tipo==="cd"?"cd":tipo==="vinil"?"vinyl":"book";
-    const x=rows.find(x=>o.code?x.code===o.code:canon(x.title)===canon(o.title));
+    const sk=o.extra.Skoob; // cada edição do Skoob ocupa uma linha só
+    const x=o.code?rows.find(x=>x.code===o.code)||melhores(rows.filter(x=>!x.code&&canon(x.title)===canon(o.title)),o)[0]
+      :melhores(rows.filter(x=>canon(x.title)===canon(o.title)&&!(sk&&x.extra&&x.extra.Skoob&&x.extra.Skoob!==sk)),o)[0];
     if(x){const e={...o.extra,...x.extra};delete o.type;delete o.status;delete o.src;delete o.date;fill(x,o);x.extra=e;juntos++;continue}
     const lido=o.src&&o.src!=="planilha"; // planilha baixada daqui volta como já escaneada
     rows.push({qty:1,title:"",creator:"",publisher:"",year:"",pages:"",genre:"",source:"",status:"da planilha",src:"planilha",date:"",...o,unread:!lido});
@@ -698,8 +715,8 @@ document.querySelectorAll("[data-aba]").forEach(b=>b.onclick=()=>document.queryS
 
 function file(name,data,type){const b=new Blob([data],{type}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();a.remove()}
 $("csv").onclick=()=>{
-  const cols=["code","type","qty","title","creator","publisher","year","pages","genre","source","status","src","date","shelf"];
-  const head="codigo;tipo;quantidade;titulo;autores;editora;ano;paginas;genero;fonte;situacao;origem;data;prateleira";
+  const cols=["code","type","qty","title","creator","publisher","year","pages","genre","source","status","src","date","shelf","cover"];
+  const head="codigo;tipo;quantidade;titulo;autores;editora;ano;paginas;genero;fonte;situacao;origem;data;prateleira;capa";
   const cell=(k,v)=>k==="code"&&v?'="'+v+'"':'"'+String(v??"").replace(/"/g,'""')+'"'; // ="..." impede o Excel de arredondar o ISBN
   const extras=[...new Set(rows.flatMap(r=>Object.keys(r.extra||{})))];
   const h=head+extras.map(x=>';"'+x.replace(/"/g,'""')+'"').join("");
