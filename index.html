@@ -68,6 +68,8 @@ details{margin-top:12px}summary{cursor:pointer}
 .cand{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:8px 0}
 .cand img,.cand .sc{width:44px;height:64px;object-fit:contain;flex:none;background:#efe6d5;font-size:10px;text-align:center}
 .cand div:nth-child(2){flex:1;min-width:0;font-size:14px}
+#pimg{max-width:100%;max-height:50vh;border-radius:8px}
+#sug label{display:flex;gap:8px;align-items:center;padding:4px 0;font-size:14px}
 .hist{list-style:none;padding:0;margin:0 0 14px;max-height:260px;overflow:auto}
 .hist li{padding:5px 0;border-bottom:1px solid var(--line);font-size:14px}
 [hidden]{display:none!important}
@@ -93,6 +95,7 @@ body{padding:8px}.trilho{height:min(60vh,440px)}.leitor .capa .img{width:200px;h
 <nav class="abas" role="tablist">
   <button role="tab" data-aba="a1" aria-selected="true">Leitor</button>
   <button role="tab" data-aba="a2" aria-selected="false">Histórico</button>
+  <button role="tab" data-aba="a4" aria-selected="false">Minha estante</button>
   <button role="tab" data-aba="a3" aria-selected="false">Planilha</button>
 </nav>
 <main class="tela">
@@ -123,13 +126,23 @@ body{padding:8px}.trilho{height:min(60vh,440px)}.leitor .capa .img{width:200px;h
 <section id="a2" hidden>
   <h2>Histórico de leituras</h2>
   <ul class="hist" id="hist"></ul>
+</section>
+
+<section id="a4" hidden>
+  <h2>Minha estante</h2>
+  <div class="row"><input id="rn" placeholder="Local (ex.: escritório)" aria-label="Nome do local"><input id="rq" type="number" min="0" max="50" placeholder="Nº de prateleiras" aria-label="Número de prateleiras" style="width:160px"><button id="rm">Salvar local</button></div>
+  <p class="note">0 remove o local; os livros não são apagados.</p>
+  <div class="row"><label for="psel">Prateleira em edição:</label><select id="psel"></select></div>
+  <div id="pbox" hidden>
+    <div class="row"><button id="foto" class="pri">Anexar foto desta prateleira</button><input type="file" id="fotof" accept="image/*" hidden><button id="ler">Identificar livros na foto</button></div>
+    <img id="pimg" alt="Foto da prateleira" hidden>
+    <div id="sug"></div>
+    <div class="row"><input id="vin" list="livros" placeholder="Vincular livro: comece a digitar o título" style="flex:1" aria-label="Livro a vincular"><datalist id="livros"></datalist><button id="vinb">Colocar nesta prateleira</button></div>
+    <ul class="hist" id="pl"></ul>
+  </div>
   <h2>Biblioteca virtual</h2>
-  <p class="note">20 livros por prateleira automática. Arraste para reorganizar, ou clique na lombada e escolha a prateleira na capa da aba Leitor.</p>
+  <p class="note">20 livros por prateleira automática. Arraste as lombadas para reorganizar.</p>
   <div id="est"></div>
-  <details><summary>Gerenciar locais</summary>
-    <div class="row"><input id="rn" placeholder="Local" aria-label="Nome do local"><input id="rq" type="number" min="0" max="50" placeholder="Nº de prateleiras" aria-label="Número de prateleiras" style="width:150px"><button id="rm">Salvar</button></div>
-    <p class="note">0 remove o local; os livros não são apagados.</p>
-  </details>
 </section>
 
 <section id="a3" hidden>
@@ -269,7 +282,7 @@ try{const j=JSON.parse(localStorage.getItem(ROOMS)||"[]");if(Array.isArray(j))ro
 const shelfNames=()=>rooms.flatMap(x=>Array.from({length:x.n},(_,i)=>x.name+"-"+(i+1)));
 const shelfOf=r=>shelfNames().includes(r.shelf)?r.shelf:"";
 const PORPRAT=20;
-const group=name=>rows.filter(r=>!r.unread&&shelfOf(r)===name).sort((a,b)=>(a.pos??1e15)-(b.pos??1e15)); // sem posição: ordem de leitura
+const group=name=>rows.filter(r=>shelfOf(r)===name&&(name||!r.unread)).sort((a,b)=>(a.pos??1e15)-(b.pos??1e15)); // sem posição: ordem de leitura
 function place(r,name,before){
   r.shelf=name;
   const l=group(name).filter(x=>x!==r),k=before?l.indexOf(before):-1;
@@ -296,6 +309,7 @@ function shelfBox(label,name,books){
   box.append(h,t);return box;
 }
 function drawShelves(){
+  drawEditor();
   const est=$("est");est.textContent="";
   const free=group("");
   // Math.floor(..)+1: ao completar 20, já aparece a prateleira seguinte, vazia
@@ -588,6 +602,84 @@ async function buscar(){
 }
 $("bt").onclick=buscar;
 
+/* ---------- minha estante: vínculo de livros e foto por prateleira ---------- */
+const FOTOS=KEY+".fotos";
+let fotos={};try{fotos=JSON.parse(localStorage.getItem(FOTOS)||"{}")||{}}catch(e){}
+const rotulo=r=>(r.title||r.code)+(r.creator?" — "+r.creator:"");
+function drawEditor(){
+  const sel=$("psel"),nomes=shelfNames(),atual=nomes.includes(sel.value)?sel.value:nomes[0]||"";
+  sel.textContent="";nomes.forEach(n=>sel.append(new Option(n,n)));if(!nomes.length)sel.append(new Option("crie um local acima",""));sel.value=atual;
+  $("pbox").hidden=!atual;if(!atual)return;
+  const img=$("pimg");img.hidden=!fotos[atual];if(fotos[atual])img.src=fotos[atual];$("ler").disabled=!fotos[atual];
+  const dl=$("livros");dl.textContent="";rows.filter(r=>(r.title||r.code)&&r.shelf!==atual).forEach(r=>dl.append(new Option(rotulo(r))));
+  const ul=$("pl");ul.textContent="";
+  for(const r of group(atual)){const li=document.createElement("li"),b=document.createElement("button");b.textContent="Retirar";b.onclick=()=>place(r,"");li.append(rotulo(r)+" ",b);ul.append(li)}
+  if(!ul.children.length)ul.textContent="Nenhum livro nesta prateleira.";
+}
+$("psel").onchange=()=>{$("sug").textContent="";drawEditor()};
+$("vinb").onclick=()=>{
+  const v=$("vin").value.trim(),shelf=$("psel").value,r=rows.find(x=>x.shelf!==shelf&&(rotulo(x)===v||x.title===v));
+  if(!r){msg("Escolha um livro da lista (importe a planilha ou escaneie primeiro).",true);return}
+  $("vin").value="";place(r,shelf);msg("Colocado em "+shelf+": "+r.title);
+};
+function reduzir(file,max,q){return createImageBitmap(file).then(b=>{const k=max/Math.max(b.width,b.height),c=document.createElement("canvas");c.width=Math.round(b.width*Math.min(1,k));c.height=Math.round(b.height*Math.min(1,k));c.getContext("2d").drawImage(b,0,0,c.width,c.height);return c.toDataURL("image/jpeg",q)})}
+let original={}; // foto em resolução maior, só enquanto a página está aberta
+$("foto").onclick=()=>$("fotof").click();
+$("fotof").onchange=async e=>{
+  const f=e.target.files[0],shelf=$("psel").value;e.target.value="";if(!f||!shelf)return;
+  try{original[shelf]=await reduzir(f,2400,.92);fotos[shelf]=await reduzir(f,900,.7)}catch(x){msg("Não foi possível abrir a foto.",true);return}
+  try{localStorage.setItem(FOTOS,JSON.stringify(fotos))}catch(x){msg("Sem espaço para guardar mais fotos neste navegador; ela vale só até fechar a página.",true)}
+  $("sug").textContent="";drawEditor();
+};
+// OCR local (Tesseract.js): a foto não sai do aparelho
+function carregarOCR(){return window.Tesseract?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement("script");s.src="ocr/tesseract.min.js";s.onload=ok;s.onerror=()=>no(new Error("leitor de texto não carregou"));document.head.append(s)})}
+async function textoDaFoto(url){
+  await carregarOCR();
+  const base=new URL("ocr/",location.href).href;
+  const w=await Tesseract.createWorker("por",1,{workerPath:base+"worker.min.js",corePath:base.slice(0,-1),langPath:base.slice(0,-1)});
+  try{
+    await w.setParameters({tessedit_pageseg_mode:"11"});
+    const img=new Image();img.src=url;await img.decode();
+    const k=2400/Math.max(img.width,img.height),W=Math.round(img.width*k),H=Math.round(img.height*k);
+    const out=[];
+    for(const [i,ang] of [0,90,270].entries()){ // lombadas costumam estar de lado
+      msg("Lendo a foto ("+(i+1)+" de 3)… pode levar um minuto.");
+      const c=document.createElement("canvas"),x=c.getContext("2d");c.width=ang?H:W;c.height=ang?W:H;
+      x.translate(c.width/2,c.height/2);x.rotate(ang*Math.PI/180);x.drawImage(img,-W/2,-H/2,W,H);
+      const r=await w.recognize(c);
+      for(const p of (r.data.words||[]))if(p.confidence>45)out.push(p.text);
+    }
+    return out.join(" ");
+  }finally{await w.terminate()}
+}
+const PARADAS=new Set("para como uma das dos com por que sua seu the and livro volume edicao editora".split(" "));
+const termos=t=>plano(t).split(/[^a-z0-9]+/).filter(p=>p.length>=4&&!PARADAS.has(p));
+function umaLetra(a,b){ // tolera um caractere trocado, a mais ou a menos
+  if(a===b)return true;if(a.length<6||Math.abs(a.length-b.length)>1)return false;
+  let i=0;while(i<a.length&&a[i]===b[i])i++;
+  return a.slice(i+1)===b.slice(i+1)||a.slice(i+1)===b.slice(i)||a.slice(i)===b.slice(i+1);
+}
+function sugerir(texto){
+  const lidas=[...new Set(termos(texto))],acha=p=>lidas.some(l=>umaLetra(p,l));
+  return rows.map(r=>{const t=[...new Set(termos(r.title||""))];if(!t.length)return null;
+    const n=t.filter(acha).length,autor=termos(r.creator).some(acha);
+    const nota=n/t.length+(autor?.25:0);
+    return n&&(nota>=.6&&(n>=2||t.length===1||autor))?{r,nota,autor}:null}).filter(Boolean).sort((a,b)=>b.nota-a.nota).slice(0,40);
+}
+$("ler").onclick=async()=>{
+  const shelf=$("psel").value,box=$("sug"),url=original[shelf]||fotos[shelf];if(!url)return;
+  $("ler").disabled=true;box.textContent="";
+  try{
+    const lista=sugerir(await textoDaFoto(url)).filter(x=>x.r.shelf!==shelf);
+    msg(lista.length?lista.length+" sugestões. Marque as que estão mesmo nesta prateleira.":"Nenhum título da sua lista foi reconhecido. Tente uma foto mais próxima, de frente e bem iluminada, ou vincule manualmente.",!lista.length);
+    const marcas=lista.map(({r,nota})=>{const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=nota>=1;l.append(c,rotulo(r)+(nota>=1?"":" (conferir)"));box.append(l);return{c,r}});
+    if(lista.length){const b=document.createElement("button");b.className="pri";b.id="aplicar";b.textContent="Colocar os marcados em "+shelf;
+      b.onclick=()=>{const m=marcas.filter(x=>x.c.checked);m.forEach(x=>place(x.r,shelf));box.textContent="";msg(m.length+" livros colocados em "+shelf+".")};box.append(b)}
+  }catch(x){msg("Não foi possível ler a foto: "+x.message,true)}
+  $("ler").disabled=false;
+};
+drawEditor();
+
 /* ---------- abas ---------- */
 document.querySelectorAll("[data-aba]").forEach(b=>b.onclick=()=>document.querySelectorAll("[data-aba]").forEach(o=>{
   o.setAttribute("aria-selected",o===b);$(o.dataset.aba).hidden=o!==b}));
@@ -613,7 +705,7 @@ $("csv").onclick=()=>{
   const h=head+extras.map(x=>';"'+x.replace(/"/g,'""')+'"').join("");
   file("base-isbn-"+today()+".csv","\ufeff"+h+"\n"+rows.map(r=>[...cols.map(k=>cell(k,k==="type"?TIPOS[r[k]]:r[k])),...extras.map(x=>cell("x",(r.extra||{})[x]))].join(";")).join("\n"),"text/csv");
 };
-$("bk").onclick=()=>file("backup-leitor-"+today()+".json",JSON.stringify({leitor:2,rows,rooms},null,1),"application/json");
+$("bk").onclick=()=>file("backup-leitor-"+today()+".json",JSON.stringify({leitor:2,rows,rooms,fotos},null,1),"application/json");
 $("rs").onclick=()=>$("rsf").click();
 $("rsf").onchange=async e=>{
   const f=e.target.files[0];e.target.value="";if(!f)return;
@@ -623,6 +715,7 @@ $("rsf").onchange=async e=>{
     for(const r of j.rows)if(!rows.some(x=>r.code?x.code===r.code:(!x.code&&x.title===r.title))){rows.push(r);n++}
     for(const x of j.rooms||[])if(!rooms.some(y=>y.name===x.name))rooms.push(x);
     localStorage.setItem(ROOMS,JSON.stringify(rooms));
+    fotos={...(j.fotos||{}),...fotos};try{localStorage.setItem(FOTOS,JSON.stringify(fotos))}catch(x){}
     save();draw();msg(n+" registros recuperados do backup.");
   }catch(x){msg("Esse arquivo não é um backup do leitor.",true)}
 };

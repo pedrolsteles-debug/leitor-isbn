@@ -19,10 +19,15 @@ Settings → Pages → Deploy from a branch → `main` / `(root)`.
 
 ## Biblioteca virtual
 
-O leiaute tem três abas (Leitor, Histórico e Planilha) e uma barra de progresso à direita.
+O leiaute tem quatro abas (Leitor, Histórico, Minha estante e Planilha) e uma barra de progresso à direita.
 A aba Planilha importa XLSX ou CSV para ser complementada pelas leituras e baixa o resultado em CSV.
 "Buscar ISBN por título" propõe edições para as linhas sem código; nada é gravado sem confirmação.
 
 Os livros escaneados preenchem prateleiras automáticas de 20; ao completar uma, a próxima se abre.
 Opcionalmente, crie prateleiras com o nome dos móveis (ex.: `escritório`, 3 gera `escritório-1` a `escritório-3`) e mova os livros arrastando ou pelo painel da capa.
 A organização fica salva neste navegador e vai junto no backup.
+
+## Minha estante
+
+Vincule livros a `local-prateleira`, à mão ou a partir de uma foto da prateleira. A foto é lida no próprio aparelho
+(Tesseract.js, licença Apache-2.0, pasta `ocr/`) e gera sugestões que precisam de confirmação.
