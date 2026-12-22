@@ -471,8 +471,8 @@ const plano=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toL
 // "Yu Yu Hakusho - 1" e "Yu Yu Hakusho, Vol. 01" são o mesmo título
 const canon=t=>plano(t).replace(/\([^)]*\)/g," ").replace(/\b(especial|esp|volume|vol|numero|num|n)\b\.?|[º°#]/g," ").replace(/[^a-z0-9]+/g," ").trim().replace(/\b0+(\d)/g,"$1");
 // entre títulos iguais, a editora e o ano indicam a edição
+const ed=t=>plano(t).replace(/\beditora\b/g,"").trim();
 function melhores(lista,r){
-  const ed=t=>plano(t).replace(/\beditora\b/g,"").trim();
   const nota=x=>(ed(x.publisher)&&ed(r.publisher).includes(ed(x.publisher))?2:0)+(x.year&&x.year===r.year?1:0);
   const max=Math.max(0,...lista.map(nota));
   return lista.filter(x=>nota(x)===max);
@@ -481,7 +481,7 @@ function complete(r){
   const c=canon(r.title),mesmo=rows.filter(x=>x!==r&&x.unread&&!x.code&&canon(x.title)===c);
   let alvo=melhores(mesmo,r);
   // linhas repetidas da mesma edição (editora e ano iguais): fica a que tem capa
-  if(alvo.length>1&&r.year&&alvo.every(x=>x.year===r.year&&plano(x.publisher)===plano(alvo[0].publisher)))alvo=[alvo.find(x=>x.cover)||alvo[0]];
+  if(alvo.length>1&&r.year&&alvo.every(x=>x.year===r.year&&ed(x.publisher)===ed(alvo[0].publisher)))alvo=[alvo.find(x=>x.cover)||alvo[0]];
   if(!c||alvo.length!==1)return r; // sem correspondência única, não funde
   const x=alvo[0];
   fill(x,{creator:r.creator,publisher:r.publisher,year:r.year,pages:r.pages,genre:r.genre,cover:r.cover,source:r.source});
