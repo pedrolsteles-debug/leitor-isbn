@@ -43,52 +43,105 @@ th{background:#efe6d5}
 td select{padding:6px}td.q input{width:58px}.wrap{overflow-x:auto}label.chk{display:flex;gap:6px;align-items:center;font-size:14px}
 td input{width:100%}
 .s-ok{color:var(--ok);font-weight:600}.s-no{color:#a3231a}.s-wait{color:var(--mut)}
+html{background:#24150d}
+body{max-width:1180px;background:transparent}
+h1{color:#f6efdf;margin-bottom:12px}
+.app{display:grid;grid-template-columns:150px minmax(0,1fr) 64px;gap:14px;align-items:start}
+.abas{display:flex;flex-direction:column;gap:6px;position:sticky;top:8px}
+.abas button{text-align:left;width:100%}
+.abas button[aria-selected=true]{background:var(--ink,#2b2118);color:#fff}
+#st{margin:0 0 10px}
+.tela{background:rgba(246,241,231,.96);border-radius:12px;padding:14px;min-width:0}
+.leitor{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px;align-items:start}
+.ctl{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);gap:8px;margin-top:8px}
+.ctl>*{display:flex;gap:6px;min-width:0}
+.ctl select,.ctl input{width:100%;min-width:0}
+#go,#stop{width:100%}#go:disabled,#stop:disabled{display:none}
+.leitor .capa{flex-direction:column;align-items:center;text-align:center;margin:0}
+.leitor .capa .img{flex:none;width:200px;max-width:100%;height:290px}
+details{margin-top:12px}summary{cursor:pointer}
+.evo{position:sticky;top:8px;display:flex;flex-direction:column;align-items:center;gap:6px;color:#f6efdf}
+.evo b{font-size:26px}.evo small{font-size:11px;text-align:center}
+.trilho{width:22px;height:min(60vh,440px);border:2px solid #f6efdf;border-radius:12px;background:rgba(0,0,0,.45);display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
+#fill{background:linear-gradient(#ffd27a,#c9772f);height:0;transition:height .3s}
+.hist{list-style:none;padding:0;margin:0 0 14px;max-height:260px;overflow:auto}
+.hist li{padding:5px 0;border-bottom:1px solid var(--line);font-size:14px}
+[hidden]{display:none!important}
+@media(max-width:800px){
+.app{grid-template-columns:minmax(0,1fr) 46px;gap:8px}
+.abas{grid-column:1/-1;flex-direction:row;position:static}.abas button{text-align:center}
+.leitor{grid-template-columns:minmax(0,1fr)}.tela{padding:8px}
+.evo b{font-size:19px}}
 </style>
 </head>
 <body>
 <h1>Leitor de ISBN</h1>
-<p class="sub">Leia o código de barras dos seus livros com a câmera do celular ou com uma webcam (inclusive o Iriun) para montar a sua base de ISBN. A lista fica salva neste navegador. Depois, identifique os livros em lote.</p>
-
-<div class="cam">
-  <div>
-    <div class="vid"><video id="v" playsinline muted></video><div class="guide"></div><div class="flash" id="fl"></div></div>
-    <div class="row">
-      <select id="dev" style="flex:1"></select>
-      <button id="rf" title="Use se abrir o Iriun depois desta página">Atualizar câmeras</button>
+<div class="app">
+<nav class="abas" role="tablist">
+  <button role="tab" data-aba="a1" aria-selected="true">Leitor</button>
+  <button role="tab" data-aba="a2" aria-selected="false">Histórico</button>
+  <button role="tab" data-aba="a3" aria-selected="false">Planilha</button>
+</nav>
+<main class="tela">
+<div id="st" class="msg">Clique em Iniciar e permita o uso da câmera.</div>
+<section id="a1">
+  <div class="leitor">
+    <div>
+      <div class="vid"><video id="v" playsinline muted></video><div class="guide"></div><div class="flash" id="fl"></div></div>
+      <div class="ctl">
+        <div><select id="dev" aria-label="Câmera selecionada"></select><button id="rf" title="Atualizar a lista de câmeras">↻</button></div>
+        <div><button id="go" class="pri">Iniciar</button><button id="stop" disabled>Parar</button></div>
+        <div><input id="loc" placeholder="Local (ex.: escritório)" aria-label="Local"></div>
+        <div><input id="pn" type="number" min="1" max="50" placeholder="Prateleira" aria-label="Número da prateleira"></div>
+      </div>
+      <p class="note" id="dest"></p>
     </div>
-    <div class="row"><button id="go" class="pri">Iniciar leitura</button><button id="stop" disabled>Parar</button><button id="ph">Ler de uma foto</button><input type="file" id="phf" accept="image/*" capture="environment" hidden></div>
-    <div id="st" class="msg">Clique em Iniciar leitura e permita o uso da câmera.</div>
+    <div class="capa" aria-live="polite"><div class="img" id="cimg">capa</div><div id="cinfo"><p>O último livro escaneado aparece aqui.</p></div></div>
   </div>
-  <div>
-    <div class="capa" aria-live="polite"><div class="img" id="cimg">capa</div><div id="cinfo"><p>O livro lido aparece aqui.</p></div></div>
-    <b>Digitar o número</b>
+  <details><summary>Outras formas de registrar</summary>
+    <div class="row"><button id="ph">Ler de uma foto</button><input type="file" id="phf" accept="image/*" capture="environment" hidden></div>
     <div class="row"><input id="man" placeholder="ISBN ou código de barras" style="flex:1"><button id="add">Adicionar</button></div>
-    <b>Livro sem código de barras</b>
-    <div class="row"><input id="mt" placeholder="Título" style="flex:1"><button id="addt">Adicionar pelo título</button></div>
-    <label class="chk"><input type="checkbox" id="auto" checked> Identificar o livro a cada leitura (desmarcado: só guarda o número)</label>
-    <p class="note">Segure o verso do livro a 15–25 cm da câmera, com boa luz, sem reflexo e com o código dentro do retângulo. Código lido: tela verde. O sinal sonoro toca só quando o livro é identificado.</p>
-    <p class="note">Consulta: Google Books e, na falta, Open Library. Confira os dados; o gênero pode vir em inglês.</p>
-  </div>
-</div>
+    <div class="row"><input id="mt" placeholder="Título (livro sem código)" style="flex:1"><button id="addt">Adicionar pelo título</button></div>
+    <label class="chk"><input type="checkbox" id="auto" checked> Identificar o livro a cada leitura</label>
+    <p class="note">Segure o verso do livro a 15–25 cm da câmera, sem reflexo. O sinal sonoro toca só quando o livro é identificado.</p>
+  </details>
+</section>
 
-<h2>Biblioteca virtual</h2>
-<p class="note">Os livros escaneados preenchem a biblioteca em ordem, 20 por prateleira. Ao completar uma, a próxima se abre.</p>
-<div class="row"><input id="rn" placeholder="Local (ex.: escritório)" aria-label="Nome do local"><input id="rq" type="number" min="0" max="50" placeholder="Nº de prateleiras" aria-label="Número de prateleiras" style="width:150px"><button id="rm" class="pri">Criar prateleiras</button></div>
-<p class="note">Opcional: crie prateleiras com o nome dos seus móveis. Arraste um livro para elas, ou clique nele e escolha a prateleira no painel da capa. Para mudar a quantidade, informe o mesmo local de novo (0 remove o local; os livros não são apagados).</p>
-<div id="est"></div>
-<div class="row">
-  <button id="batch" class="pri">Identificar pendentes</button>
-  <span class="note" id="cnt"></span>
+<section id="a2" hidden>
+  <h2>Histórico de leituras</h2>
+  <ul class="hist" id="hist"></ul>
+  <h2>Biblioteca virtual</h2>
+  <p class="note">20 livros por prateleira automática. Arraste para reorganizar, ou clique na lombada e escolha a prateleira na capa da aba Leitor.</p>
+  <div id="est"></div>
+  <details><summary>Gerenciar locais</summary>
+    <div class="row"><input id="rn" placeholder="Local" aria-label="Nome do local"><input id="rq" type="number" min="0" max="50" placeholder="Nº de prateleiras" aria-label="Número de prateleiras" style="width:150px"><button id="rm">Salvar</button></div>
+    <p class="note">0 remove o local; os livros não são apagados.</p>
+  </details>
+</section>
+
+<section id="a3" hidden>
+  <div class="row">
+    <button id="imp">Importar planilha (XLSX ou CSV)</button><input type="file" id="impf" accept=".xlsx,.csv" hidden>
+    <button id="csv" class="pri">Baixar planilha (CSV)</button>
+    <button id="batch">Identificar pendentes</button>
+  </div>
+  <p class="note" id="cnt"></p>
+  <div class="wrap"><table id="tb"><thead><tr><th>Nº</th><th>Código</th><th>Tipo</th><th>Qtd.</th><th>Título</th><th>Autor(es)</th><th>Editora</th><th>Ano</th><th>Gênero</th><th>Situação</th><th></th></tr></thead><tbody></tbody></table></div>
+  <details><summary>Cópia de segurança e limpeza</summary>
+    <div class="row">
+      <button id="bk">Baixar backup (JSON)</button>
+      <button id="rs">Carregar backup</button><input type="file" id="rsf" accept=".json,application/json" hidden>
+      <button id="dl">JSON para a estante (só identificados)</button>
+      <button id="clr">Limpar lista</button>
+    </div>
+    <p class="note">Baixe o backup ao fim de cada sessão: limpar os dados do navegador apaga a lista salva.</p>
+  </details>
+</section>
+</main>
+<aside class="evo" aria-label="Progresso"><b id="total">0</b><small>escaneados</small>
+  <div class="trilho" role="progressbar" aria-valuemin="0" aria-valuemax="20" id="trilho"><div id="fill"></div></div>
+  <small id="frac">0/20</small></aside>
 </div>
-<div class="wrap"><table id="tb"><thead><tr><th>Nº</th><th>Código</th><th>Tipo</th><th>Qtd.</th><th>Título</th><th>Autor(es)</th><th>Editora</th><th>Ano</th><th>Gênero</th><th>Situação</th><th></th></tr></thead><tbody></tbody></table></div>
-<div class="row">
-  <button id="csv" class="pri">Baixar base (CSV)</button>
-  <button id="bk">Baixar backup (JSON)</button>
-  <button id="rs">Carregar backup</button><input type="file" id="rsf" accept=".json,application/json" hidden>
-  <button id="dl">JSON para a estante (só identificados)</button>
-  <button id="clr">Limpar lista</button>
-</div>
-<p class="note">Baixe o backup ao fim de cada sessão: limpar os dados do navegador apaga a lista salva.</p>
 
 <script src="zxing.min.js"></script>
 <script>
@@ -124,7 +177,7 @@ async function listDevices(){
   ds.forEach((d,i)=>{const o=document.createElement("option");o.value=d.deviceId;o.textContent=d.label||("Câmera "+(i+1));sel.append(o)});
   const iri=ds.find(d=>/iriun/i.test(d.label));
   if(iri)sel.value=iri.deviceId;
-  msg(iri?"Câmera do Iriun selecionada. Clique em Iniciar leitura.":(ds.length?"Câmera pronta. Clique em Iniciar leitura, ou escolha outra na lista.":"Nenhuma câmera encontrada."),!ds.length);
+  msg(iri?"Câmera do Iriun selecionada. Clique em Iniciar leitura.":(ds.length?"Câmera pronta. Clique em Iniciar, ou escolha outra na lista.":"Nenhuma câmera encontrada."),!ds.length);
 }
 async function start(){
   if(!window.ZXing){msg("Biblioteca de leitura não carregada.",true);return}
@@ -177,6 +230,23 @@ function onCode(raw){
   if(!eanValid(d)&&!isbnValid(d))return; // ignora leituras com dígito verificador inválido
   addCode(d,"câmera");
 }
+/* ---------- destino das leituras ---------- */
+function target(){
+  const name=$("loc").value.trim(),n=Math.floor(+$("pn").value);
+  if(!name||!(n>=1&&n<=50))return"";
+  let x=rooms.find(y=>y.name.toLowerCase()===name.toLowerCase());
+  if(!x)rooms.push(x={name,n});else if(x.n<n)x.n=n;
+  localStorage.setItem(ROOMS,JSON.stringify(rooms));
+  return x.name+"-"+n;
+}
+function destino(){
+  const l=$("loc").value.trim(),n=Math.floor(+$("pn").value);
+  $("dest").textContent=l&&n>=1&&n<=50?"Os próximos livros vão para "+l+"-"+n+".":"Sem local e prateleira, os livros vão para a biblioteca automática (20 por prateleira).";
+  localStorage.setItem(KEY+".destino",JSON.stringify([$("loc").value,$("pn").value]));
+}
+try{const d=JSON.parse(localStorage.getItem(KEY+".destino")||"[]");$("loc").value=d[0]||"";$("pn").value=d[1]||""}catch(e){}
+$("loc").oninput=$("pn").oninput=destino;destino();
+
 /* ---------- estante virtual ---------- */
 const ROOMS=KEY+".prateleiras";
 let rooms=[]; // {name,n} -> prateleiras "nome-1" … "nome-n"
@@ -184,7 +254,7 @@ try{const j=JSON.parse(localStorage.getItem(ROOMS)||"[]");if(Array.isArray(j))ro
 const shelfNames=()=>rooms.flatMap(x=>Array.from({length:x.n},(_,i)=>x.name+"-"+(i+1)));
 const shelfOf=r=>shelfNames().includes(r.shelf)?r.shelf:"";
 const PORPRAT=20;
-const group=name=>rows.filter(r=>shelfOf(r)===name).sort((a,b)=>(a.pos??1e15)-(b.pos??1e15)); // sem posição: ordem de leitura
+const group=name=>rows.filter(r=>!r.unread&&shelfOf(r)===name).sort((a,b)=>(a.pos??1e15)-(b.pos??1e15)); // sem posição: ordem de leitura
 function place(r,name,before){
   r.shelf=name;
   const l=group(name).filter(x=>x!==r),k=before?l.indexOf(before):-1;
@@ -251,22 +321,25 @@ function show(r,busy){
 }
 async function identify(r){
   show(r,true);
-  await lookup(r);save();draw();
+  await lookup(r);
+  if(r.status==="encontrado")r=complete(r);
+  save();draw();
   if(r.status==="encontrado")beep();
-  if(shown===r)show(r);
+  if(shown===r||!rows.includes(shown))show(r);
 }
 const today=()=>new Date().toISOString().slice(0,10);
 function addRow(o){
-  const r={code:"",isbn:false,type:"book",qty:1,title:"",creator:"",publisher:"",year:"",pages:"",genre:"",source:"",status:"pendente",src:"",date:today(),...o};
+  const r={code:"",isbn:false,type:"book",qty:1,title:"",creator:"",publisher:"",year:"",pages:"",genre:"",source:"",status:"pendente",src:"",date:today(),ts:Date.now(),...o};if(r.src!=="planilha"&&!r.shelf)r.shelf=target();
   rows.push(r);save();draw();return r;
 }
 function addCode(d,src){
   const k=rows.findIndex(r=>r.code===d);
+  if(k>=0&&rows[k].unread){const r=rows[k];r.unread=false;r.ts=Date.now();r.date=today();r.src=src;r.shelf=target()||r.shelf;save();draw();flash();show(r);msg("Livro da planilha conferido: "+(r.title||d));if($("auto").checked)identify(r);return}
   if(k>=0){show(rows[k]);msg("Código "+d+" já está na linha "+(k+1)+". Se for outro exemplar, ajuste a quantidade.");return}
   const isbn=isbnValid(d);
   const r=addRow({code:d,isbn,type:!isbn&&d.startsWith("977")?"hq":"book",status:isbn?"pendente":"sem ISBN",src});
   flash();const n=group("").length;
-  msg("Linha "+rows.length+": "+d+(isbn?"":" (não é ISBN: preencha o título)")+(n%PORPRAT===0?" Prateleira "+n/PORPRAT+" completa: nova prateleira aberta.":""));
+  msg("Linha "+rows.length+": "+d+(isbn?"":" (não é ISBN: preencha o título)")+(!r.shelf&&n%PORPRAT===0?" Prateleira "+n/PORPRAT+" completa: nova prateleira aberta.":""));
   show(r);
   if(isbn&&$("auto").checked)identify(r);
 }
@@ -307,7 +380,7 @@ async function lookup(r){
 }
 async function batch(){
   if(running){running=false;$("batch").disabled=true;return}
-  const list=rows.filter(r=>r.isbn&&(r.status==="pendente"||r.status==="não encontrado"));
+  const list=rows.filter(r=>r.isbn&&(r.status==="pendente"||r.status==="não encontrado"||r.status==="da planilha"));
   if(!list.length){msg("Não há ISBN pendente.");return}
   running=true;googleOff=false;$("batch").textContent="Interromper";
   let n=0,ok=0,errs=0,next=0;
@@ -315,7 +388,7 @@ async function batch(){
   const worker=async()=>{
     while(running&&errs<5&&next<list.length){
       const r=list[next++];
-      await lookup(r);n++;save();draw();if(r.status==="encontrado")show(r);
+      await lookup(r);if(r.status==="encontrado")complete(r);n++;save();draw();if(r.status==="encontrado")show(r);
       if(r.status==="encontrado"){ok++;errs=0}else if(r.status==="pendente")errs++;
       msg("Consultando "+n+" de "+list.length+"… "+ok+" encontrados."+(googleOff?" O Google Books atingiu o limite de consultas; seguindo pelo Open Library.":""));
     }
@@ -344,15 +417,128 @@ function draw(){
     tb.prepend(tr); // última leitura no topo
   });
   const c=s=>rows.filter(r=>r.status===s).length;
-  drawShelves();
+  drawShelves();drawProgress();
   $("cnt").textContent=rows.length+" registros · "+c("encontrado")+" identificados · "+c("pendente")+" pendentes · "+c("não encontrado")+" não encontrados";
 }
+function drawProgress(){
+  const lidos=rows.filter(r=>!r.unread),n=lidos.length,p=n?((n-1)%PORPRAT)+1:0;
+  $("total").textContent=n;$("fill").style.height=p/PORPRAT*100+"%";$("frac").textContent=p+"/"+PORPRAT;$("trilho").setAttribute("aria-valuenow",p);
+  const h=$("hist");h.textContent="";
+  for(const r of [...lidos].sort((a,b)=>(b.ts||0)-(a.ts||0))){
+    const li=document.createElement("li");
+    li.textContent=(r.ts?new Date(r.ts).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):r.date)+" · "+(r.title||r.code)+" · "+r.status+(shelfOf(r)?" · "+shelfOf(r):"");
+    h.append(li);
+  }
+  if(!lidos.length)h.textContent="Nenhuma leitura ainda.";
+}
+
+/* ---------- planilha: importação e complemento ---------- */
+const plano=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+// "Yu Yu Hakusho - 1" e "Yu Yu Hakusho, Vol. 01" são o mesmo título
+const canon=t=>plano(t).replace(/\b(volume|vol|numero|num|n)\b\.?|[º°#]/g," ").replace(/[^a-z0-9]+/g," ").trim().replace(/\b0+(\d)/g,"$1");
+function complete(r){
+  const c=canon(r.title),alvo=rows.filter(x=>x.unread&&!x.code&&canon(x.title)===c);
+  if(!c||alvo.length!==1)return r; // sem correspondência única, não funde
+  const x=alvo[0];
+  fill(x,{creator:r.creator,publisher:r.publisher,year:r.year,pages:r.pages,genre:r.genre,cover:r.cover,source:r.source});
+  Object.assign(x,{code:r.code,isbn:r.isbn,status:r.status,src:r.src,ts:r.ts,date:r.date,shelf:r.shelf,unread:false});
+  rows.splice(rows.indexOf(r),1);if(shown===r)show(x);
+  msg("Planilha complementada: "+x.title);return x;
+}
+const COLS={codigo:"code",isbn:"code","codigo isbn":"code",titulo:"title",livro:"title",nome:"title",autor:"creator",autores:"creator",editora:"publisher",ano:"year","ano de publicacao":"year",paginas:"pages",genero:"genre",quantidade:"qty",prateleira:"shelf",fonte:"source",situacao:"status",origem:"src",data:"date",tipo:"type"};
+function parseCSV(t){
+  t=t.replace(/^\ufeff/,"");const sep=(t.split("\n")[0].split(";").length>t.split("\n")[0].split(",").length)?";":",";
+  const out=[];let row=[],cel="",q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){cel+='"';i++}else q=false}else cel+=c}
+    else if(c==='"'&&(cel===""||cel==="="))q=true,cel="";
+    else if(c===sep){row.push(cel);cel=""}
+    else if(c==="\n"){row.push(cel);out.push(row);row=[];cel=""}
+    else if(c!=="\r")cel+=c}
+  if(cel||row.length){row.push(cel);out.push(row)}
+  return out;
+}
+// XLSX é um ZIP de XMLs; lê a primeira aba sem biblioteca externa
+async function parseXLSX(buf){
+  const v=new DataView(buf),u=new Uint8Array(buf),files={};
+  let e=buf.byteLength-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw new Error("arquivo inválido");
+  for(let i=0,p=v.getUint32(e+16,true);i<v.getUint16(e+10,true);i++){
+    const n=v.getUint16(p+28,true),o=v.getUint32(p+42,true),start=o+30+v.getUint16(o+26,true)+v.getUint16(o+28,true);
+    files[new TextDecoder().decode(u.subarray(p+46,p+46+n))]={m:v.getUint16(p+10,true),d:u.subarray(start,start+v.getUint32(p+20,true))};
+    p+=46+n+v.getUint16(p+30,true)+v.getUint16(p+32,true);
+  }
+  const xml=async name=>{const f=files[name];if(!f)return null;
+    const txt=f.m?await new Response(new Blob([f.d]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text():new TextDecoder().decode(f.d);
+    return new DOMParser().parseFromString(txt,"application/xml")};
+  const tags=(n,t)=>[...n.getElementsByTagName(t)];
+  const ss=await xml("xl/sharedStrings.xml"),str=ss?tags(ss,"si").map(x=>tags(x,"t").map(t=>t.textContent).join("")):[];
+  const sh=await xml("xl/worksheets/sheet1.xml");if(!sh)throw new Error("sem planilha");
+  return tags(sh,"row").map(row=>{const out=[];
+    for(const c of tags(row,"c")){
+      let col=0;for(const ch of c.getAttribute("r").replace(/\d/g,""))col=col*26+ch.charCodeAt(0)-64;
+      const val=tags(c,"v")[0],t=c.getAttribute("t");
+      out[col-1]=t==="s"?str[+val.textContent]:t==="inlineStr"?c.textContent:val?val.textContent:"";
+    }
+    return out});
+}
+function importTable(data){
+  const head=(data[0]||[]).map(h=>String(h||"").trim()),keys=head.map(h=>COLS[plano(h)]);
+  if(!keys.includes("title")&&!keys.includes("code"))throw new Error("não achei a coluna Título nem ISBN");
+  let novos=0,juntos=0;
+  for(const line of data.slice(1)){
+    const o={extra:{}};
+    head.forEach((h,i)=>{const val=String(line[i]??"").trim();if(!val||!h)return;const k=keys[i];
+      if(k)o[k]=val;else o.extra[h]=val});
+    if(o.year)o.year=o.year.replace(/\.0$/,"");
+    const code=digits(o.code),ok=isbnValid(code);
+    if(o.code&&!ok&&!eanValid(code))o.extra["Código informado"]=o.code;
+    o.code=ok||eanValid(code)?code:"";o.isbn=ok;
+    if(!o.title&&!o.code)continue;
+    const tipo=plano(o.type||o.extra["Formato"]);o.type=/quadrinho|hq|manga/.test(tipo)?"hq":tipo==="cd"?"cd":tipo==="vinil"?"vinyl":"book";
+    const x=rows.find(x=>o.code?x.code===o.code:canon(x.title)===canon(o.title));
+    if(x){const e={...o.extra,...x.extra};delete o.type;delete o.status;delete o.src;delete o.date;fill(x,o);x.extra=e;juntos++;continue}
+    const lido=o.src&&o.src!=="planilha"; // planilha baixada daqui volta como já escaneada
+    rows.push({qty:1,title:"",creator:"",publisher:"",year:"",pages:"",genre:"",source:"",status:"da planilha",src:"planilha",date:"",...o,unread:!lido});
+    novos++;
+  }
+  save();draw();msg(novos+" linhas novas e "+juntos+" complementadas pela planilha.");
+}
+$("imp").onclick=()=>$("impf").click();
+$("impf").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{
+    const buf=await f.arrayBuffer();let data;
+    if(/\.xlsx$/i.test(f.name))data=await parseXLSX(buf);
+    else{let t=new TextDecoder().decode(buf);if(t.includes("\ufffd"))t=new TextDecoder("windows-1252").decode(buf);data=parseCSV(t)}
+    importTable(data);
+  }catch(x){msg("Não foi possível importar a planilha: "+x.message,true);alert("Não foi possível importar a planilha: "+x.message)}
+};
+
+/* ---------- abas ---------- */
+document.querySelectorAll("[data-aba]").forEach(b=>b.onclick=()=>document.querySelectorAll("[data-aba]").forEach(o=>{
+  o.setAttribute("aria-selected",o===b);$(o.dataset.aba).hidden=o!==b}));
+
+/* ---------- fundo: estante desenhada, sem títulos ---------- */
+(()=>{
+  let svg="",seed=7;const rnd=n=>(seed=(seed*16807)%2147483647)%n;
+  for(let row=0;row<4;row++){const base=(row+1)*200;
+    for(let x=6;x<790;){const w=14+rnd(22),h=130+rnd(52);
+      svg+=`<rect x="${x}" y="${base-14-h}" width="${w}" height="${h}" rx="2" fill="hsl(${rnd(360)},${20+rnd(30)}%,${18+rnd(26)}%)"/><rect x="${x}" y="${base-h}" width="${w}" height="4" fill="#d9b56a" opacity=".45"/>`;
+      x+=w+1+(rnd(12)?0:18)}
+    svg+=`<rect y="${base-14}" width="800" height="14" fill="#8a5530"/>`}
+  const url="data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800"><rect width="800" height="800" fill="#24150d"/>${svg}</svg>`);
+  document.body.style.background='linear-gradient(rgba(20,12,6,.45),rgba(20,12,6,.45)),url("'+url+'") center top fixed';
+})();
+
 function file(name,data,type){const b=new Blob([data],{type}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();a.remove()}
 $("csv").onclick=()=>{
   const cols=["code","type","qty","title","creator","publisher","year","pages","genre","source","status","src","date","shelf"];
   const head="codigo;tipo;quantidade;titulo;autores;editora;ano;paginas;genero;fonte;situacao;origem;data;prateleira";
   const cell=(k,v)=>k==="code"&&v?'="'+v+'"':'"'+String(v??"").replace(/"/g,'""')+'"'; // ="..." impede o Excel de arredondar o ISBN
-  file("base-isbn-"+today()+".csv","\ufeff"+head+"\n"+rows.map(r=>cols.map(k=>cell(k,k==="type"?TIPOS[r[k]]:r[k])).join(";")).join("\n"),"text/csv");
+  const extras=[...new Set(rows.flatMap(r=>Object.keys(r.extra||{})))];
+  const h=head+extras.map(x=>';"'+x.replace(/"/g,'""')+'"').join("");
+  file("base-isbn-"+today()+".csv","\ufeff"+h+"\n"+rows.map(r=>[...cols.map(k=>cell(k,k==="type"?TIPOS[r[k]]:r[k])),...extras.map(x=>cell("x",(r.extra||{})[x]))].join(";")).join("\n"),"text/csv");
 };
 $("bk").onclick=()=>file("backup-leitor-"+today()+".json",JSON.stringify({leitor:2,rows,rooms},null,1),"application/json");
 $("rs").onclick=()=>$("rsf").click();
