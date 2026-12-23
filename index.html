@@ -131,7 +131,7 @@ body{padding:8px}.trilho{height:min(60vh,440px)}.leitor .capa .img{width:200px;h
   </details>
   <details><summary>Outras formas de registrar</summary>
     <div class="row"><button id="ph">Ler de uma foto</button><input type="file" id="phf" accept="image/*" capture="environment" hidden></div>
-    <div class="row"><input id="man" placeholder="ISBN (10 ou 13 dígitos)" style="flex:1"><button id="add">Adicionar</button></div>
+    <div class="row"><input id="man" placeholder="ISBN ou código de revista" style="flex:1"><button id="add">Adicionar</button></div>
     <div class="row"><input id="mt" placeholder="Título (livro sem código)" style="flex:1"><button id="addt">Adicionar pelo título</button></div>
     <label class="chk"><input type="checkbox" id="auto" checked> Identificar o livro a cada leitura</label>
     <label class="chk"><input type="checkbox" id="outros"> A câmera também aceita códigos que não são ISBN (CDs, vinis, etiquetas)</label>
@@ -189,7 +189,7 @@ body{padding:8px}.trilho{height:min(60vh,440px)}.leitor .capa .img{width:200px;h
     <p class="note">Baixe o backup ao fim de cada sessão: limpar os dados do navegador apaga a lista salva.</p>
   </details>
 </section>
-<p class="note">Versão de 22/12/2026 (i)</p>
+<p class="note">Versão de 23/12/2026 (j)</p>
 </main>
 <aside class="evo" aria-label="Progresso"><b id="total">0</b><small>escaneados</small>
   <div class="trilho" role="progressbar" aria-valuemin="0" aria-valuemax="20" id="trilho"><div id="fill"></div></div>
@@ -256,7 +256,7 @@ function stop(){
 }
 
 /* ---------- leitura a partir de uma foto parada (alternativa quando o vídeo não foca) ---------- */
-const serve=d=>isbnValid(d)||($("outros").checked&&eanValid(d));
+const serve=d=>isbnValid(d)||(eanValid(d)&&(d.length>=12||$("outros").checked));
 async function readPhoto(f){
   msg("Lendo a foto…");
   const url=URL.createObjectURL(f);
@@ -284,15 +284,12 @@ $("phf").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)readPhoto
 let candidato="",candidatoT=0;
 function onCode(raw){
   const d=digits(raw),now=Date.now();
-  if(!isbnValid(d)){
-    if(!$("outros").checked){if(eanValid(d)){msg("Esse código não é ISBN. Aproxime o que começa com 978 ou 979, ou busque pela capa.");$("semisbn").classList.add("pri")}return}
-  }
   // o mesmo número precisa aparecer duas vezes seguidas, para evitar leitura errada
   if(d!==candidato||now-candidatoT>2000){candidato=d;candidatoT=now;return}
   candidatoT=now;
   if(d===last&&now-lastT<2500){lastT=now;return}
   last=d;lastT=now;
-  if(!eanValid(d)&&!isbnValid(d))return; // ignora leituras com dígito verificador inválido
+  if(!serve(d))return; // ignora leituras com dígito verificador inválido
   addCode(d,"câmera");
 }
 /* ---------- destino das leituras ---------- */
@@ -488,25 +485,42 @@ function darISBN(r,d,dados){
   const outro=rows.find(x=>x!==r&&x.code===d);
   if(outro){msg("O ISBN "+d+" já está em: "+(outro.title||"linha "+(rows.indexOf(outro)+1))+". Nada foi alterado.",true);return false}
   if(dados)fill(r,dados);
-  Object.assign(r,{code:d,isbn:isbnValid(d),status:"pendente",unread:false,ts:Date.now(),date:today()});r.shelf=target()||r.shelf;
-  armar(null);save();draw();show(r);msg("ISBN "+d+" gravado em: "+r.title);return true;
+  Object.assign(r,{code:d,isbn:isbnValid(d),status:isbnValid(d)?"pendente":"identificado pelo código",unread:false,ts:Date.now(),date:today()});r.shelf=target()||r.shelf;
+  armar(null);save();draw();show(r);msg("Código "+d+" gravado em: "+r.title);return true;
 }
 function addCode(d,src){
   d=isbn13(d);ultimoISBN=Date.now();$("semisbn").classList.remove("pri");
-  if(armada&&rows.includes(armada)&&isbnValid(d)){const r=armada;if(darISBN(r,d)){r.src=src;flash();if($("auto").checked)identify(r)}return}
+  if(armada&&rows.includes(armada)){const r=armada;if(darISBN(r,d)){r.src=src;flash();if(r.isbn&&$("auto").checked)identify(r)}return}
   const k=rows.findIndex(r=>r.code===d);
-  if(k>=0&&rows[k].unread){const r=rows[k];r.unread=false;r.ts=Date.now();r.date=today();r.src=src;r.shelf=target()||r.shelf;save();draw();flash();show(r);msg("Livro da planilha conferido: "+(r.title||d));if($("auto").checked)identify(r);return}
+  if(k>=0&&rows[k].unread){const r=rows[k];r.unread=false;r.ts=Date.now();r.date=today();r.src=src;r.shelf=target()||r.shelf;save();draw();flash();show(r);msg("Item da planilha conferido: "+(r.title||d));if(r.isbn&&$("auto").checked)identify(r);return}
   if(k>=0){show(rows[k]);if(rows[k].isbn&&!rows[k].cover&&$("auto").checked)identify(rows[k]);msg("Código "+d+" já está na linha "+(k+1)+". Se for outro exemplar, ajuste a quantidade.");return}
   const isbn=isbnValid(d);
+  if(!isbn&&!$("outros").checked){flash();painelRevista(d,src);return}
   const r=addRow({code:d,isbn,type:!isbn&&d.startsWith("977")?"hq":"book",status:isbn?"pendente":"sem ISBN",src});
   flash();const n=group("").length;
   msg("Linha "+rows.length+": "+d+(isbn?"":" (não é ISBN: preencha o título)")+(!r.shelf&&n%PORPRAT===0?" Prateleira "+n/PORPRAT+" completa: nova prateleira aberta.":""));
   show(r);
   if(isbn&&$("auto").checked)identify(r);
 }
+// código de revista não traz título: é uma etiqueta, informada uma única vez
+function painelRevista(d,src){
+  const box=$("capabox");box.hidden=false;box.textContent="";
+  const origem=/^(789|790)/.test(d)?"registrado na GS1 Brasil":/^977/.test(d)?"de publicação seriada (ISSN)":"de produto";
+  const p=document.createElement("p");p.textContent="Código "+d+" ("+origem+"), ainda sem item. A qual título pertence?";
+  const i=document.createElement("input");i.id="revt";i.setAttribute("list","semcod");i.placeholder="Comece a digitar o título";i.style.width="100%";
+  const dl=document.createElement("datalist");dl.id="semcod";rows.filter(r=>!r.code&&r.title).forEach(r=>dl.append(new Option(r.title)));
+  const botao=(t,f)=>{const b=document.createElement("button");b.textContent=t;b.onclick=f;return b};
+  box.append(p,i,dl,botao("Guardar código neste item",()=>{
+    const t=i.value.trim();if(!t)return;
+    let r=rows.find(x=>!x.code&&x.title===t)||rows.find(x=>!x.code&&canon(x.title)===canon(t));
+    if(!r)r=addRow({title:t,type:"hq",status:"sem código",src});
+    if(darISBN(r,d)){r.src=src;save();draw();box.hidden=true}
+  }),botao("Ignorar",()=>box.hidden=true));
+  msg("Código de revista lido. Informe o título uma vez; depois ele será reconhecido.");
+}
 $("add").onclick=()=>{
   const d=digits($("man").value);
-  if(!serve(d)){msg(eanValid(d)?"Esse código não é ISBN. Use a busca pela capa.":"ISBN inválido: o dígito verificador não confere.",true);return}
+  if(!serve(d)){msg("Código inválido: o dígito verificador não confere.",true);return}
   $("man").value="";addCode(d,"digitado");
 };
 $("addt").onclick=()=>{
