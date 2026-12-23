@@ -1,5 +1,7 @@
 # Minha biblioteca
 
+Versão 2.0. A versão 1 está preservada no ramo `versao-1` deste repositório.
+
 Página estática que lê códigos de barras de livros pela câmera (celular ou webcam) e monta uma base de ISBN.
 
 ## Uso
@@ -10,6 +12,7 @@ Página estática que lê códigos de barras de livros pela câmera (celular ou 
 
 ## Dados e privacidade
 A lista fica somente no navegador (localStorage). Na identificação, apenas o ISBN é enviado ao Google Books e ao Open Library.
+Para discos, o código de barras, o número de catálogo ou o artista e o título são enviados ao MusicBrainz; as capas vêm do Cover Art Archive.
 
 ## Publicação
 Settings → Pages → Deploy from a branch → `main` / `(root)`.
@@ -31,3 +34,8 @@ A organização fica salva neste navegador e vai junto no backup.
 
 Vincule livros a `local-prateleira`, à mão ou a partir de uma foto da prateleira. A foto é lida no próprio aparelho
 (Tesseract.js, licença Apache-2.0, pasta `ocr/`) e gera sugestões que precisam de confirmação.
+
+## Discos
+
+No Leitor, escolha CD ou Vinil. O CD é identificado pelo código de barras; o vinil, pelo número de catálogo ou pelo artista e título.
+Os dados vêm do MusicBrainz (uma consulta por segundo, sem chave) e a edição precisa ser confirmada. A aba Discos mostra os CDs em um expositor giratório.

@@ -94,6 +94,28 @@ html{overflow-x:hidden}
 .leitor{grid-template-columns:minmax(0,1fr)}.tela{padding:8px}
 .evo b{font-size:19px}
 body{padding:8px}.trilho{height:min(60vh,440px)}.leitor .capa .img{width:200px;height:290px}}
+/* discos */
+.modos button[aria-pressed=true]{background:var(--ink);color:#fff}
+#discobox{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--paper);margin:8px 0}#discobox .row input{flex:1 1 150px}
+#cinfo .cand{text-align:left}
+#a5{--S:min(30vw,300px)}
+#xpalco{position:relative;height:calc(var(--S)*1.75);min-height:300px;background:linear-gradient(#4b2d1c 0 66%,#8a5530 66%,#5c3a20);border-radius:10px;perspective:1500px;perspective-origin:50% 5%;overflow:hidden;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+#xcena{position:absolute;left:50%;top:20%;width:0;height:0;transform-style:preserve-3d;transform:rotateX(-9deg)}
+.xfolha{position:absolute;left:0;top:0;width:var(--S);height:calc(var(--S)*1.12);transform-origin:0 50%;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.3,.7,.3,1)}
+.xface{position:absolute;top:0;bottom:0;left:14px;width:100%;padding:3%;border:1px solid #cfc6b8;border-radius:3px;background:#f7f4ee;color:var(--ink);backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;gap:3px;font-size:12.5px;line-height:1.2;overflow:hidden;cursor:pointer}
+.xface.v,.xaba.v{transform:rotateY(180deg)}
+.xface b,.xface span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+.xface.sel{border-color:#ffd27a;box-shadow:0 0 0 3px #ffd27a}
+.xcapa{width:100%;aspect-ratio:1;flex:none;object-fit:cover;display:flex;align-items:center;justify-content:center;text-align:center;padding:8%;color:#f6efdf;font:600 15px/1.2 Georgia,serif;overflow:hidden}img.xcapa{padding:0;display:block}
+.xaba{position:absolute;top:-20px;right:8%;width:30px;height:22px;background:#ffd27a;color:#2b2118;font-weight:700;font-size:13px;text-align:center;border-radius:6px 6px 0 0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.xhaste{position:absolute;left:-10px;top:calc(var(--S)*-.1);width:20px;height:calc(var(--S)*1.36);background:linear-gradient(90deg,#6c6c70,#f4f4f6 35%,#9a9a9f 60%,#4e4e52);border-radius:10px}
+.xhaste::before{content:"";position:absolute;left:-7px;top:-24px;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#b8b8bd 40%,#4e4e52)}
+.xbase{position:absolute;width:calc(var(--S)*.8);height:calc(var(--S)*.8);left:calc(var(--S)*-.4);top:calc(var(--S)*.86);border-radius:50%;transform:rotateX(90deg);background:radial-gradient(circle,#fff,#a9a9ae 45%,#5b5b60)}
+#xletras{display:flex;gap:4px;overflow-x:auto;padding:8px 0}#xletras button{flex:none;min-width:42px}
+#xgrade{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}#xgrade button{padding:6px;text-align:left;font-size:13px;line-height:1.25}#xgrade b,#xgrade span{display:block;overflow-wrap:anywhere}
+#xficha{display:flex;gap:14px;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:6px}#xficha .xcapa{width:96px;font-size:11px}#xficha button{margin-top:8px}
+@media(prefers-reduced-motion:reduce){.xfolha{transition:none}}
+@media(max-width:800px){.abas{flex-wrap:wrap}.abas button{width:auto;flex:1 1 auto}#a5{--S:36vw}}
 </style>
 </head>
 <body>
@@ -103,11 +125,13 @@ body{padding:8px}.trilho{height:min(60vh,440px)}.leitor .capa .img{width:200px;h
   <button role="tab" data-aba="a1" aria-selected="true">Leitor</button>
   <button role="tab" data-aba="a2" aria-selected="false">Histórico</button>
   <button role="tab" data-aba="a4" aria-selected="false">Minha estante</button>
+  <button role="tab" data-aba="a5" aria-selected="false">Discos</button>
   <button role="tab" data-aba="a3" aria-selected="false">Planilha</button>
 </nav>
 <main class="tela">
 <div id="st" class="msg">Clique em Iniciar e permita o uso da câmera.</div>
 <section id="a1">
+  <div class="row modos" role="group" aria-label="O que será lido"><button data-modo="book" aria-pressed="true">Livro ou HQ</button><button data-modo="cd" aria-pressed="false">CD</button><button data-modo="vinyl" aria-pressed="false">Vinil</button></div>
   <div class="leitor">
     <div>
       <div class="vid"><video id="v" playsinline muted></video><div class="guide"></div><div class="flash" id="fl"></div></div>
@@ -122,6 +146,12 @@ body{padding:8px}.trilho{height:min(60vh,440px)}.leitor .capa .img{width:200px;h
       <div id="arm" hidden></div>
       <div class="row"><button id="semisbn">Não leu o ISBN? Buscar pela capa</button><input type="file" id="capaf" accept="image/*" capture="environment" hidden></div>
       <div id="capabox" hidden></div>
+      <div id="discobox" hidden>
+        <p class="note" id="dnota"></p>
+        <div class="row"><input id="dcat" placeholder="Número de catálogo" aria-label="Número de catálogo"><input id="dart" placeholder="Artista" aria-label="Artista"><input id="dtit" placeholder="Título do disco" aria-label="Título do disco"></div>
+        <div class="row"><button id="dbusca" class="pri">Procurar</button><button id="dmao">Cadastrar à mão</button></div>
+        <div id="dres" aria-live="polite"></div>
+      </div>
     </div>
     <div class="capa" aria-live="polite"><div class="img" id="cimg">capa</div><div id="cinfo"><p>O último livro escaneado aparece aqui.</p></div></div>
   </div>
@@ -167,6 +197,21 @@ body{padding:8px}.trilho{height:min(60vh,440px)}.leitor .capa .img{width:200px;h
   <div id="est"></div>
 </section>
 
+<section id="a5" hidden>
+  <h2>CDs</h2>
+  <p id="xvazio">Nenhum CD cadastrado. No Leitor, escolha CD e leia o código de barras.</p>
+  <div id="xtudo" hidden>
+    <div class="row"><button id="xant">‹ Voltar</button><button id="xprox">Avançar ›</button><input id="xq" placeholder="Procurar CD ou artista" aria-label="Procurar CD ou artista" style="flex:1"><button id="xmodo">Ver em grade</button></div>
+    <div id="xpalco" tabindex="0" role="group" aria-label="Expositor giratório de CDs: use as setas para girar"><div id="xcena"><div class="xbase"></div><div class="xhaste"></div></div></div>
+    <div id="xgrade" hidden></div>
+    <div id="xletras" role="group" aria-label="Saltar para a letra do artista"></div>
+    <p class="note" id="xpe"></p>
+    <div id="xficha" aria-live="polite"></div>
+  </div>
+  <h2>Vinis</h2>
+  <ul class="hist" id="xvinis"></ul>
+</section>
+
 <section id="a3" hidden>
   <div class="row">
     <button id="imp">Importar planilha (XLSX ou CSV)</button><input type="file" id="impf" accept=".xlsx,.csv" hidden>
@@ -189,7 +234,7 @@ body{padding:8px}.trilho{height:min(60vh,440px)}.leitor .capa .img{width:200px;h
     <p class="note">Baixe o backup ao fim de cada sessão: limpar os dados do navegador apaga a lista salva.</p>
   </details>
 </section>
-<p class="note">Versão de 23/12/2026 (j)</p>
+<p class="note">Versão 2.0, de 23/12/2026</p>
 </main>
 <aside class="evo" aria-label="Progresso"><b id="total">0</b><small>escaneados</small>
   <div class="trilho" role="progressbar" aria-valuemin="0" aria-valuemax="20" id="trilho"><div id="fill"></div></div>
@@ -248,7 +293,7 @@ async function start(){
   }catch(e){msg("Falha ao iniciar a leitura: "+(e.message||e),true)}
 }
 let ultimoISBN=0,vigia=null;
-function vigiar(){clearInterval(vigia);ultimoISBN=Date.now();vigia=setInterval(()=>{if(reader&&Date.now()-ultimoISBN>12000){ultimoISBN=Date.now();msg("Ainda não li o ISBN. Aproxime o código até ocupar boa parte do quadro, ou busque pela capa.");$("semisbn").classList.add("pri")}},1000)}
+function vigiar(){clearInterval(vigia);ultimoISBN=Date.now();vigia=setInterval(()=>{if(reader&&Date.now()-ultimoISBN>12000){ultimoISBN=Date.now();msg(modo==="book"?"Ainda não li o ISBN. Aproxime o código até ocupar boa parte do quadro, ou busque pela capa.":"Ainda não li o código. Aproxime-o da câmera, ou use os campos de busca do disco.");$("semisbn").classList.add("pri")}},1000)}
 function stop(){
   clearInterval(vigia);
   if(reader){try{reader.reset()}catch(e){}reader=null}
@@ -324,7 +369,7 @@ try{const j=JSON.parse(localStorage.getItem(ROOMS)||"[]");if(Array.isArray(j))ro
 const shelfNames=()=>rooms.flatMap(x=>Array.from({length:x.n},(_,i)=>x.name+"-"+(i+1)));
 const shelfOf=r=>shelfNames().includes(r.shelf)?r.shelf:"";
 const PORPRAT=20;
-const group=name=>rows.filter(r=>shelfOf(r)===name&&(name||!r.unread)).sort((a,b)=>(a.pos??1e15)-(b.pos??1e15)); // sem posição: ordem de leitura
+const group=name=>rows.filter(r=>shelfOf(r)===name&&(name||(!r.unread&&r.type!=="cd"))).sort((a,b)=>(a.pos??1e15)-(b.pos??1e15)); // sem posição: ordem de leitura
 function place(r,name,before){
   r.shelf=name;
   const l=group(name).filter(x=>x!==r),k=before?l.indexOf(before):-1;
@@ -358,11 +403,11 @@ function drawOnde(){
 }
 $("onde").oninput=drawOnde;
 function contagem(id,campo){
-  const m=new Map();for(const r of rows){const v=String(r[campo]||"").trim()||"não informado",k=plano(v).replace(/^editora /,"");const x=m.get(k)||[v,0];x[1]++;m.set(k,x)}
-  const ul=$(id);ul.textContent="";for(const[v,n]of [...m.values()].sort((a,b)=>b[1]-a[1])){const li=document.createElement("li");li.textContent=v+": "+n+" ("+Math.round(n/rows.length*100)+"%)";ul.append(li)}
+  const m=new Map(),livros=rows.filter(r=>!disco(r));for(const r of livros){const v=String(r[campo]||"").trim()||"não informado",k=plano(v).replace(/^editora /,"");const x=m.get(k)||[v,0];x[1]++;m.set(k,x)}
+  const ul=$(id);ul.textContent="";for(const[v,n]of [...m.values()].sort((a,b)=>b[1]-a[1])){const li=document.createElement("li");li.textContent=v+": "+n+" ("+Math.round(n/livros.length*100)+"%)";ul.append(li)}
 }
 function drawShelves(){
-  drawEditor();drawOnde();contagem("porGenero","genre");contagem("porEditora","publisher");contar();
+  drawEditor();drawOnde();desenharDiscos();contagem("porGenero","genre");contagem("porEditora","publisher");contar();
   const est=$("est");est.textContent="";
   const free=group("");
   // Math.floor(..)+1: ao completar 20, já aparece a prateleira seguinte, vazia
@@ -370,7 +415,7 @@ function drawShelves(){
     const part=free.slice(i*PORPRAT,(i+1)*PORPRAT);
     est.append(shelfBox("Prateleira "+(i+1)+" · "+part.length+"/"+PORPRAT,"",part));
   }
-  const plan=rows.filter(r=>r.unread&&!shelfOf(r));
+  const plan=rows.filter(r=>r.unread&&r.type!=="cd"&&!shelfOf(r));
   for(let i=0;i*PORPRAT<plan.length;i++){
     const part=plan.slice(i*PORPRAT,(i+1)*PORPRAT);
     est.append(shelfBox("Da planilha, ainda sem local · "+(i+1)+" ("+part.length+")","",part));
@@ -393,13 +438,14 @@ function show(r,busy){
   shown=r;
   const box=$("cimg"),info=$("cinfo");box.textContent="";info.textContent="";
   const p=(t,tag)=>{const e=document.createElement("p"),c=document.createElement(tag||"span");c.textContent=t;e.append(c);info.append(e)};
-  p(r.title||(busy?"Identificando…":r.status==="não encontrado"?"Não encontrado":r.isbn?"Ainda não identificado":"Código sem ISBN"),"b");
+  p(r.title||(busy?"Identificando…":r.status==="não encontrado"?"Não encontrado":r.isbn?"Ainda não identificado":disco(r)?TIPOS[r.type]+" a identificar":"Código sem ISBN"),"b");
   if(r.creator)p(r.creator);
   if(r.publisher||r.year)p([r.publisher,r.year].filter(Boolean).join(", "));
   if(r.versao)p("Versão: "+r.versao,"small");
+  if(disco(r)){const t=[TIPOS[r.type]+(r.formato&&r.formato!==TIPOS[r.type]?" ("+r.formato+")":""),r.catno&&"catálogo "+r.catno,r.pais,r.faixas,r.genre].filter(Boolean).join(" · ");p(t,"small")}
   p(r.code||"","small");
   if(r.why&&!busy)p(r.why,"small");
-  const sug=!busy&&r.code&&!r.unread&&r.status==="encontrado"&&!(r.extra&&Object.keys(r.extra).length)?parecidas(r):[];
+  const sug=!busy&&!disco(r)&&r.code&&!r.unread&&r.status==="encontrado"&&!(r.extra&&Object.keys(r.extra).length)?parecidas(r):[];
   if(sug.length){
     p("É um destes da sua planilha?","small");
     for(const x of sug){const b=document.createElement("button");b.textContent=[x.title,x.publisher,x.year].filter(Boolean).join(" · ");b.onclick=()=>{ligar(x,r);save();draw();show(x)};info.append(b)}
@@ -412,6 +458,7 @@ function show(r,busy){
   }
   if(!busy&&r.fontes)p(r.fontes>1?"Conferido em "+r.fontes+" fontes.":"Só uma fonte confirma estes dados.","small");
   for(const a of r.avisos||[])p("Atenção: "+a+".","small");
+  if(!busy&&disco(r)&&rows.includes(r))fichaDisco(r,info,p);
   if(!busy&&rows.includes(r)){emprestimo(r,info,p);extras(r,info,p)}
   const url=r.cover||(r.isbn&&!busy?"https://covers.openlibrary.org/b/isbn/"+r.code+"-M.jpg?default=false":"");
   if(!url){box.textContent=busy?"buscando…":"o catálogo não tem a capa";return}
@@ -428,8 +475,9 @@ function emprestimo(r,info,p){
     b.onclick=()=>{if(!i.value.trim())return;r.loan=i.value.trim();r.loanDate=today();save();draw();show(r)};row.append(i,b)}
   info.append(row);
 }
-const CAMPOS={versao:"Versão (capa dura, bolso…)",title:"Título",creator:"Autor(es)",publisher:"Editora",year:"Ano",pages:"Páginas",genre:"Gênero"};
+const CAMPOS_LIVRO={versao:"Versão (capa dura, bolso…)",title:"Título",creator:"Autor(es)",publisher:"Editora",year:"Ano",pages:"Páginas",genre:"Gênero"};
 function extras(r,info,p){
+  const CAMPOS=disco(r)?CAMPOS_DISCO:CAMPOS_LIVRO;
   const versao=o=>[o.title,o.publisher,o.year].filter(Boolean).join(" · ");
   const id=o=>canon(o.title)+"|"+ed(o.publisher)+"|"+(o.year||"");
   const vistas=new Set([id(r)]),outras=(r.opcoes||[]).filter(o=>!vistas.has(id(o))&&vistas.add(id(o)));
@@ -438,7 +486,7 @@ function extras(r,info,p){
     for(const o of outras){const b=document.createElement("button");b.textContent=o.source+": "+versao(o);
       b.onclick=()=>{for(const k of [...Object.keys(CAMPOS),"cover"])if(o[k])r[k]=o[k];save();draw();show(r)};info.append(b)}
   }
-  const faltam=Object.keys(CAMPOS).filter(k=>k!=="versao"&&!r[k]).map(k=>CAMPOS[k].toLowerCase()).concat(r.cover?[]:["capa"]);
+  const faltam=Object.keys(CAMPOS).filter(k=>k!=="versao"&&k!=="estado"&&!r[k]).map(k=>CAMPOS[k].replace(/ \(.*/,"").toLowerCase()).concat(r.cover?[]:["capa"]);
   const d=document.createElement("details");d.open=!r.title;
   const sm=document.createElement("summary");sm.textContent=faltam.length?"Completar informações (falta: "+faltam.join(", ")+")":"Corrigir informações";d.append(sm);
   const gravar=()=>{if(r.title&&r.status!=="encontrado")r.status="preenchido à mão";save();draw()};
@@ -482,18 +530,19 @@ function armar(r){
   const b=document.createElement("button");b.textContent="Cancelar";b.onclick=()=>armar(null);a.append(b);
 }
 function darISBN(r,d,dados){
-  const outro=rows.find(x=>x!==r&&x.code===d);
+  const outro=rows.find(x=>x!==r&&upc(x.code)===upc(d));
   if(outro){msg("O ISBN "+d+" já está em: "+(outro.title||"linha "+(rows.indexOf(outro)+1))+". Nada foi alterado.",true);return false}
   if(dados)fill(r,dados);
-  Object.assign(r,{code:d,isbn:isbnValid(d),status:isbnValid(d)?"pendente":"identificado pelo código",unread:false,ts:Date.now(),date:today()});r.shelf=target()||r.shelf;
+  Object.assign(r,{code:d,isbn:isbnValid(d)&&!disco(r),status:isbnValid(d)&&!disco(r)?"pendente":"identificado pelo código",unread:false,ts:Date.now(),date:today()});r.shelf=target()||r.shelf;
   armar(null);save();draw();show(r);msg("Código "+d+" gravado em: "+r.title);return true;
 }
 function addCode(d,src){
-  d=isbn13(d);ultimoISBN=Date.now();$("semisbn").classList.remove("pri");
-  if(armada&&rows.includes(armada)){const r=armada;if(darISBN(r,d)){r.src=src;flash();if(r.isbn&&$("auto").checked)identify(r)}return}
-  const k=rows.findIndex(r=>r.code===d);
-  if(k>=0&&rows[k].unread){const r=rows[k];r.unread=false;r.ts=Date.now();r.date=today();r.src=src;r.shelf=target()||r.shelf;save();draw();flash();show(r);msg("Item da planilha conferido: "+(r.title||d));if(r.isbn&&$("auto").checked)identify(r);return}
+  d=upc(isbn13(d));ultimoISBN=Date.now();$("semisbn").classList.remove("pri");
+  if(armada&&rows.includes(armada)){const r=armada;if(darISBN(r,d)){r.src=src;flash();if(disco(r))identificarDisco(r);else if(r.isbn&&$("auto").checked)identify(r)}return}
+  const k=rows.findIndex(r=>upc(r.code)===d);
+  if(k>=0&&rows[k].unread){const r=rows[k];r.unread=false;r.ts=Date.now();r.date=today();r.src=src;r.shelf=target()||r.shelf;save();draw();flash();show(r);msg("Item da planilha conferido: "+(r.title||d));if(disco(r)&&!r.mbid)identificarDisco(r);else if(r.isbn&&$("auto").checked)identify(r);return}
   if(k>=0){show(rows[k]);if(rows[k].isbn&&!rows[k].cover&&$("auto").checked)identify(rows[k]);msg("Código "+d+" já está na linha "+(k+1)+". Se for outro exemplar, ajuste a quantidade.");return}
+  if(modo!=="book"){const r=addRow({code:d,isbn:false,type:modo,status:"pendente",src});flash();msg(TIPOS[modo]+" lido: "+d+".");identificarDisco(r);return}
   const isbn=isbnValid(d);
   if(!isbn&&!$("outros").checked){flash();painelRevista(d,src);return}
   const r=addRow({code:d,isbn,type:!isbn&&d.startsWith("977")?"hq":"book",status:isbn?"pendente":"sem ISBN",src});
@@ -515,7 +564,7 @@ function painelRevista(d,src){
     let r=rows.find(x=>!x.code&&x.title===t)||rows.find(x=>!x.code&&canon(x.title)===canon(t));
     if(!r)r=addRow({title:t,type:"hq",status:"sem código",src});
     if(darISBN(r,d)){r.src=src;save();draw();box.hidden=true}
-  }),botao("Ignorar",()=>box.hidden=true));
+  }),...["cd","vinyl"].map(t=>botao("É um "+TIPOS[t],()=>{box.hidden=true;trocarModo(t);addCode(d,src)})),botao("Ignorar",()=>box.hidden=true));
   msg("Código de revista lido. Informe o título uma vez; depois ele será reconhecido.");
 }
 $("add").onclick=()=>{
@@ -525,8 +574,8 @@ $("add").onclick=()=>{
 };
 $("addt").onclick=()=>{
   const t=$("mt").value.trim();if(!t)return;
-  $("mt").value="";const ja=rows.find(r=>mesmoLivro(r,{title:t}));if(ja){abrir(ja);msg("Esse livro já está na lista: "+ja.title);return}
-  addRow({title:t,status:"sem código",src:"digitado"});msg("Adicionado pelo título: "+t);
+  $("mt").value="";const ja=rows.find(r=>mesmoLivro(r,{title:t,type:modo}));if(ja){abrir(ja);msg("Esse livro já está na lista: "+ja.title);return}
+  addRow({title:t,type:modo,status:"sem código",src:"digitado"});msg("Adicionado pelo título: "+t);
 };
 $("man").addEventListener("keydown",e=>{if(e.key==="Enter")$("add").click()});
 $("mt").addEventListener("keydown",e=>{if(e.key==="Enter")$("addt").click()});
@@ -631,7 +680,7 @@ function draw(){
     const td=(n,c)=>{const e=document.createElement("td");if(n!=null)e.append(n);if(c)e.className=c;tr.append(e);return e};
     td(String(i+1));const cod=td(r.code||"—");cod.title="Abrir este livro";cod.style.cursor="pointer";cod.onclick=()=>abrir(r);
     if(!r.code){for(const[t,f]of[["Ler ISBN",()=>{armar(r);document.querySelector('[data-aba="a1"]').click();if(!reader)start()}],["Buscar por nome",()=>buscar(r)]]){const b=document.createElement("button");b.textContent=t;b.onclick=e=>{e.stopPropagation();f()};cod.append(b)}}
-    const sel=document.createElement("select");for(const k in TIPOS){const o=document.createElement("option");o.value=k;o.textContent=TIPOS[k];sel.append(o)}sel.value=r.type;sel.onchange=()=>{r.type=sel.value;save()};td(sel);
+    const sel=document.createElement("select");for(const k in TIPOS){const o=document.createElement("option");o.value=k;o.textContent=TIPOS[k];sel.append(o)}sel.value=r.type;sel.onchange=()=>{r.type=sel.value;r.isbn=isbnValid(r.code)&&!disco(r);save();draw()};td(sel);
     const mk=k=>{const e=document.createElement("input");e.value=r[k]||"";e.setAttribute("aria-label",k);e.addEventListener("input",()=>{r[k]=e.value;save()});e.addEventListener("change",drawShelves);return e};
     const q=mk("qty");q.type="number";q.min=1;td(q,"q");
     td(mk("title"));td(mk("creator"));td(mk("publisher"));td(mk("year"));td(mk("genre"));
@@ -669,7 +718,7 @@ function melhores(lista,r){
   return lista.filter(x=>nota(x)===max);
 }
 function complete(r){
-  const nomes=[r.title,...(r.alt||[])].map(canon).filter(Boolean),c=nomes[0],mesmo=rows.filter(x=>x!==r&&x.unread&&!x.code&&nomes.includes(canon(x.title)));
+  const nomes=[r.title,...(r.alt||[])].map(canon).filter(Boolean),c=nomes[0],mesmo=rows.filter(x=>x!==r&&x.unread&&!x.code&&!disco(x)&&nomes.includes(canon(x.title)));
   let alvo=melhores(mesmo,r);
   // linhas repetidas da mesma edição (editora e ano iguais): fica a que tem capa
   if(alvo.length>1&&r.year&&alvo.every(x=>x.year===r.year&&ed(x.publisher)===ed(alvo[0].publisher)))alvo=[alvo.find(x=>x.cover)||alvo[0]];
@@ -693,7 +742,7 @@ function partes(t){
 }
 function parecidas(r){
   const alvos=[r.title,...(r.alt||[])].filter(Boolean).map(partes);
-  return rows.filter(x=>x!==r&&x.unread&&!x.code&&x.title).map(x=>{
+  return rows.filter(x=>x!==r&&x.unread&&!x.code&&!disco(x)&&x.title).map(x=>{
     const b=partes(x.title);let nota=0;
     for(const a of alvos){
       if(a.vol!==b.vol||!a.junto||!b.junto)continue; // volume diferente nunca é o mesmo livro
@@ -705,7 +754,9 @@ function parecidas(r){
   }).filter(p=>p.nota>=.5).sort((a,b)=>b.nota-a.nota).slice(0,5).map(p=>p.x);
 }
 const chave=t=>{const p=partes(t);return p.junto?p.junto+"#"+p.vol:canon(t)};
-const mesmoLivro=(a,b)=>a.versao&&b.versao&&plano(a.versao)!==plano(b.versao)?false:a.code&&b.code?a.code===b.code:!!a.title&&!!b.title&&(canon(a.title)===canon(b.title)||chave(a.title)===chave(b.title));
+// um disco nunca é o livro de mesmo título; entre discos, artista ou catálogo diferente é outro item
+const outroDisco=(a,b)=>!!a.type&&!!b.type&&(disco(a)||disco(b))&&(a.type!==b.type||(!!a.creator&&!!b.creator&&canon(a.creator)!==canon(b.creator))||(!!a.catno&&!!b.catno&&canon(a.catno)!==canon(b.catno)));
+const mesmoLivro=(a,b)=>outroDisco(a,b)?false:a.versao&&b.versao&&plano(a.versao)!==plano(b.versao)?false:a.code&&b.code?upc(a.code)===upc(b.code):!!a.title&&!!b.title&&(canon(a.title)===canon(b.title)||chave(a.title)===chave(b.title));
 const mesmaEdicao=(a,b)=>!(a.year&&b.year&&a.year!==b.year)&&!(a.publisher&&b.publisher&&!ed(a.publisher).includes(ed(b.publisher))&&!ed(b.publisher).includes(ed(a.publisher)));
 function repetidos(){
   const peso=r=>(r.unread?0:4)+(r.code?2:0)+(r.cover?1:0),ficam=[],pares=[];
@@ -716,7 +767,7 @@ function repetidos(){
   return pares;
 }
 function juntar(fica,sai){
-  fica.extra={...sai.extra,...fica.extra};fill(fica,{code:sai.code,isbn:sai.isbn,title:sai.title,creator:sai.creator,publisher:sai.publisher,year:sai.year,pages:sai.pages,genre:sai.genre,cover:sai.cover,shelf:sai.shelf});
+  fica.extra={...sai.extra,...fica.extra};fill(fica,{code:sai.code,isbn:sai.isbn,title:sai.title,creator:sai.creator,publisher:sai.publisher,year:sai.year,pages:sai.pages,genre:sai.genre,cover:sai.cover,shelf:sai.shelf,mbid:sai.mbid,...Object.fromEntries(Object.keys(NOVOS).map(k=>[k,sai[k]]))});
   if(!sai.unread)fica.unread=false;
   rows.splice(rows.indexOf(sai),1);if(shown===sai)shown=fica;
 }
@@ -733,7 +784,7 @@ function revisarRepetidos(){
   el("button","Fechar",acoes).onclick=()=>box.hidden=true;
 }
 $("rep").onclick=revisarRepetidos;
-const COLS={codigo:"code",isbn:"code","codigo isbn":"code",titulo:"title",livro:"title",nome:"title",autor:"creator",autores:"creator",editora:"publisher",ano:"year","ano de publicacao":"year",paginas:"pages",genero:"genre",quantidade:"qty",prateleira:"shelf","emprestado a":"loan","emprestado em":"loanDate",versao:"versao",fonte:"source",situacao:"status",origem:"src",data:"date",tipo:"type",capa:"cover"};
+const COLS={codigo:"code",isbn:"code","codigo isbn":"code",titulo:"title",livro:"title",nome:"title",autor:"creator",autores:"creator",editora:"publisher",ano:"year","ano de publicacao":"year",paginas:"pages",genero:"genre",quantidade:"qty",prateleira:"shelf","emprestado a":"loan","emprestado em":"loanDate",versao:"versao",fonte:"source",situacao:"status",origem:"src",data:"date",tipo:"type",capa:"cover","numero de catalogo":"catno","formato do disco":"formato","pais da edicao":"pais","discos e faixas":"faixas","estado do disco":"estado",musicbrainz:"mbid"};
 function parseCSV(t){
   t=t.replace(/^\ufeff/,"");const sep=(t.split("\n")[0].split(";").length>t.split("\n")[0].split(",").length)?";":",";
   const out=[];let row=[],cel="",q=false;
@@ -794,7 +845,7 @@ function importTable(data){
     const m=String(o.shelf||"").trim().match(/^(.+?)\s*-\s*(\d+)$/);
     if(m&&+m[2]>=1&&+m[2]<=50){let y=rooms.find(z=>z.name.toLowerCase()===m[1].toLowerCase());
       if(!y)rooms.push(y={name:m[1],n:+m[2]});else if(y.n<+m[2])y.n=+m[2];o.shelf=y.name+"-"+m[2];localStorage.setItem(ROOMS,JSON.stringify(rooms))}
-    const tipo=plano(o.type||o.extra["Formato"]);o.type=/quadrinho|hq|manga/.test(tipo)?"hq":tipo==="cd"?"cd":tipo==="vinil"?"vinyl":"book";
+    const tipo=plano(o.type||o.extra["Formato"]);o.type=/quadrinho|hq|manga/.test(tipo)?"hq":tipo==="cd"?"cd":/^(vinil|lp)$/.test(tipo)?"vinyl":"book";if(disco(o))o.isbn=false;
     const sk=o.extra.Skoob; // edições diferentes (editora ou ano) continuam em linhas próprias
     const x=melhores(rows.filter(x=>mesmoLivro(x,o)&&(!sk||!x.extra||!x.extra.Skoob||x.extra.Skoob===sk||mesmaEdicao(x,o))),o)[0];
     if(x){for(const k in x.extra||{})if(x.extra[k]==="Abrir"&&o.extra[k])delete x.extra[k];const e={...o.extra,...x.extra};delete o.type;delete o.status;delete o.src;delete o.date;fill(x,o);x.extra=e;juntos++;continue}
@@ -993,9 +1044,196 @@ $("ler").onclick=async()=>{
 };
 drawEditor();
 
+/* ---------- discos: CD pelo código de barras, vinil pelo número de catálogo ou por artista e título ---------- */
+const disco=r=>!!r&&(r.type==="cd"||r.type==="vinyl");
+const upc=d=>/^0\d{12}$/.test(d||"")?d.slice(1):d; // 12 dígitos e a forma de 13 com zero à esquerda são o mesmo código
+const NOVOS={catno:"Número de catálogo",formato:"Formato (LP 12\", CD duplo…)",pais:"País da edição",faixas:"Discos e faixas",estado:"Estado do disco e da capa"};
+const CAMPOS_DISCO={title:"Título",creator:"Artista",publisher:"Gravadora",catno:NOVOS.catno,year:"Ano",genre:"Gênero",formato:NOVOS.formato,pais:NOVOS.pais,faixas:NOVOS.faixas,estado:NOVOS.estado};
+let modo=localStorage.getItem(KEY+".modo")||"book";
+function trocarModo(m){
+  modo=TIPOS[m]&&m!=="hq"?m:"book";localStorage.setItem(KEY+".modo",modo);
+  document.querySelectorAll("[data-modo]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.modo===modo));
+  const d=modo!=="book";$("discobox").hidden=!d;$("semisbn").parentNode.hidden=d;$("dres").textContent="";
+  $("dnota").textContent=modo==="cd"?"Aponte a câmera para o código de barras do CD, ou procure pelos campos abaixo.":"Poucos vinis têm código de barras. Informe o número de catálogo (lombada ou selo), ou o artista e o título.";
+}
+// o MusicBrainz aceita em média uma consulta por segundo: as consultas entram em fila e as recusadas são repetidas
+let filaMB=Promise.resolve();
+const espera=ms=>new Promise(r=>setTimeout(r,ms));
+function mb(caminho){
+  const p=filaMB.then(async()=>{for(let i=0;;i++){await espera(i?2000:1100);
+    try{return await getJSON("https://musicbrainz.org/ws/2/"+caminho+"&fmt=json",10000)}catch(e){if(i>=9||(e.http&&e.http!==503&&e.http!==429))throw e;msg("O MusicBrainz está ocupado; tentando de novo ("+(i+1)+" de 9)…")}}});
+  filaMB=p.catch(()=>{});return p;
+}
+const creditos=l=>(l||[]).map(a=>(a.name||"")+(a.joinphrase||"")).join("");
+function edicao(v){
+  const m=v.media||[],l=(v["label-info"]||[])[0]||{},n=m.reduce((s,x)=>s+(x["track-count"]||0),0),f=[...new Set(m.map(x=>x.format).filter(Boolean))].join(" + ");
+  return{mbid:v.id,grupo:(v["release-group"]||{}).id||"",title:v.title||"",creator:creditos(v["artist-credit"]),publisher:(l.label||{}).name||"",catno:l["catalog-number"]||"",year:ano(v.date),pais:v.country||"",formato:f,
+    faixas:m.length?m.length+(m.length>1?" discos, ":" disco, ")+n+" faixas":"",barras:v.barcode||""};
+}
+async function procurarDisco(q,tipo){
+  const limpo=t=>String(t||"").replace(/["\\]/g," ").trim(),buscas=[];
+  if(q.code)buscas.push('barcode:"'+limpo(q.code)+'"');
+  if(q.catno)buscas.push('catno:"'+limpo(q.catno)+'"');
+  if(q.title||q.creator)buscas.push([q.creator&&'artist:"'+limpo(q.creator)+'"',q.title&&'release:"'+limpo(q.title)+'"'].filter(Boolean).join(" AND "));
+  const certo=o=>(tipo==="vinyl"?/vinyl/i:/CD/).test(o.formato),nota=o=>(certo(o)?2:0)+(o.pais==="BR"?1:0);
+  for(const b of buscas){
+    const l=((await mb("release/?limit=50&query="+encodeURIComponent(b))).releases||[]).map(edicao);
+    if(l.length)return l.sort((a,b)=>nota(b)-nota(a)).slice(0,10);
+  }
+  return[];
+}
+const carrega=u=>new Promise(ok=>{const i=new Image();i.referrerPolicy="no-referrer";i.onload=()=>ok(true);i.onerror=()=>ok(false);i.src=u});
+const capaDe=id=>"https://coverartarchive.org/release/"+id+"/front-250";
+// só depois da escolha: capa e gênero
+async function completarDisco(r,o){
+  if(!r.cover){
+    if(await carrega(capaDe(o.mbid)))r.cover=r.cover||capaDe(o.mbid);
+    else if(o.grupo){const u="https://coverartarchive.org/release-group/"+o.grupo+"/front-250";if(await carrega(u)&&!r.cover){r.cover=u;r.avisos=["capa de outra edição do mesmo álbum"]}}
+  }
+  if(!r.genre)try{const j=await mb("release/"+o.mbid+"?inc=genres+release-groups"),g=[...(j.genres||[]),...((j["release-group"]||{}).genres||[])].map(x=>x.name);if(!r.genre)r.genre=[...new Set(g)].slice(0,3).join("; ")}catch(e){}
+  if(!rows.includes(r))return;
+  save();draw();if(shown===r)show(r);
+}
+// linha da planilha, ainda não conferida, do mesmo disco: mesmo artista e um título contido no outro
+function daPlanilha(o,tipo,menos){
+  const t=x=>plano(x).replace(/[^a-z0-9]/g,""),l=rows.filter(x=>x!==menos&&x.unread&&!x.code&&x.type===tipo&&(mesmoLivro(x,{...o,type:tipo})||(!outroDisco(x,{...o,type:tipo})&&x.creator&&o.creator&&Math.min(t(x.title).length,t(o.title).length)>5&&(t(x.title).includes(t(o.title))||t(o.title).includes(t(x.title))))));
+  return l.length===1?l[0]:null;
+}
+const opcoesDisco=new WeakMap(); // edições a confirmar, só enquanto a página está aberta
+function escolherDisco(r,o){
+  const{mbid,grupo,barras,...dados}=o;
+  if(!r){
+    const ja=rows.find(x=>x.mbid===mbid&&x.type===modo);
+    if(ja){abrir(ja);msg("Esse disco já está na lista: "+ja.title+". Se for outro exemplar, ajuste a quantidade.");return}
+    r=daPlanilha(dados,modo)||addRow({type:modo,src:"catálogo"});
+  }else if(r.code){ // o disco lido pode já constar da planilha, sem código
+    const x=daPlanilha(dados,r.type,r);
+    if(x){Object.assign(x,{code:r.code,shelf:r.shelf||x.shelf});rows.splice(rows.indexOf(r),1);r=x}
+  }
+  fill(r,dados);
+  Object.assign(r,{mbid,isbn:false,status:"encontrado",source:"MusicBrainz",why:"",unread:false,ts:r.ts||Date.now(),date:r.date||today()});r.shelf=r.shelf||target();
+  opcoesDisco.delete(r);$("dres").textContent="";for(const id of["dcat","dart","dtit"])$(id).value="";
+  save();draw();show(r);beep();msg("Disco registrado: "+[r.creator,r.title].filter(Boolean).join(" — "));completarDisco(r,o);
+}
+function listarEdicoes(box,lista,escolher){
+  for(const o of lista){
+    const d=document.createElement("div");d.className="cand";
+    const img=new Image();img.alt="";img.loading="lazy";img.referrerPolicy="no-referrer";img.onerror=()=>{const x=document.createElement("span");x.className="sc";x.textContent="sem capa";img.replaceWith(x)};img.src=capaDe(o.mbid);
+    const t=document.createElement("div"),b=document.createElement("b"),s=document.createElement("div");b.textContent=o.title;
+    s.textContent=[o.creator,o.formato,o.publisher,o.catno&&"catálogo "+o.catno,o.year,o.pais].filter(Boolean).join(" · ");t.append(b,s);
+    const e=document.createElement("button");e.textContent="É esta";e.onclick=()=>escolher(o);d.append(img,t,e);box.append(d);
+  }
+}
+const linkDiscogs=t=>{const a=document.createElement("a");a.textContent="Pesquisar no Discogs";a.href="https://www.discogs.com/search/?type=release&q="+encodeURIComponent(t);a.target="_blank";a.rel="noopener";return a};
+async function identificarDisco(r){
+  r.why="Consultando o MusicBrainz…";show(r);
+  try{
+    const l=await procurarDisco({code:r.code,catno:r.catno,title:r.title,creator:r.creator},r.type);
+    if(!rows.includes(r))return;
+    opcoesDisco.set(r,l);r.why=l.length?"":"O MusicBrainz não tem este disco. Preencha os dados abaixo.";
+    if(!r.title)r.status=l.length?"escolher edição":"não encontrado";
+    msg(l.length?"Confirme a edição do disco no quadro da capa.":"Disco guardado, sem dados no catálogo. Preencha o artista e o título.",!l.length);
+  }catch(e){r.why="A consulta falhou; o disco ficou guardado. Tente de novo.";if(!r.title)r.status="pendente"}
+  save();draw();if(shown===r)show(r);
+}
+function fichaDisco(r,info,p){
+  const l=opcoesDisco.get(r)||[];
+  if(l.length){p("Qual é a sua edição?","b");const box=document.createElement("div");listarEdicoes(box,l,o=>escolherDisco(r,o));info.append(box)}
+  const b=document.createElement("button");b.textContent="Procurar os dados deste disco";b.onclick=()=>identificarDisco(r);
+  if(r.code||r.catno||r.title)info.append(b,linkDiscogs(r.code||r.catno||[r.creator,r.title].filter(Boolean).join(" ")));
+}
+document.querySelectorAll("[data-modo]").forEach(b=>b.onclick=()=>trocarModo(b.dataset.modo));
+$("dbusca").onclick=async()=>{
+  const q={catno:$("dcat").value.trim(),creator:$("dart").value.trim(),title:$("dtit").value.trim()},box=$("dres"),tipo=modo;
+  if(!q.catno&&!q.creator&&!q.title){msg("Informe o número de catálogo, ou o artista e o título.",true);return}
+  box.textContent="Procurando…";let l=[],falhou=false;
+  try{l=await procurarDisco(q,tipo)}catch(e){falhou=true}
+  if(modo!==tipo)return;
+  box.textContent=falhou?"A consulta falhou; tente de novo ou cadastre à mão. ":l.length?"Confirme a sua edição:":"Nada encontrado. Confira os dados ou cadastre à mão. ";
+  listarEdicoes(box,l,o=>escolherDisco(null,o));msg(falhou?"A consulta ao MusicBrainz falhou.":l.length?"Confirme a edição na lista abaixo dos campos.":"O MusicBrainz não tem esse disco.",!l.length);
+  if(!l.length)box.append(linkDiscogs([q.catno,q.creator,q.title].filter(Boolean).join(" ")));
+};
+$("dmao").onclick=()=>{
+  const o={catno:$("dcat").value.trim(),creator:$("dart").value.trim(),title:$("dtit").value.trim()};
+  if(!o.title){msg("Informe ao menos o título.",true);return}
+  const ja=rows.find(r=>r.type===modo&&mesmoLivro(r,{...o,type:modo}));if(ja){abrir(ja);msg("Esse disco já está na lista: "+ja.title);return}
+  for(const id of["dcat","dart","dtit"])$(id).value="";$("dres").textContent="";
+  show(addRow({...o,type:modo,status:"preenchido à mão",src:"digitado"}));msg("Disco cadastrado: "+o.title);
+};
+for(const id of["dcat","dart","dtit"])$(id).addEventListener("keydown",e=>{if(e.key==="Enter")$("dbusca").click()});
+
+/* ---------- expositor giratório de CDs ---------- */
+const xs={cds:[],pos:0,sel:null,nos:new Map(),chave:""};
+const semAcento=t=>plano(t).trim();
+const letraDe=r=>(semAcento(r.creator||r.title).match(/[a-z0-9]/)||["#"])[0].toUpperCase().replace(/\d/,"#");
+const voltas=(a,n)=>(a%n+n)%n,folhasCD=()=>xs.cds.length&&Math.max(2,Math.ceil(xs.cds.length/2));
+function capaCD(r){
+  const semImagem=()=>{const d=document.createElement("div");d.className="xcapa";let h=0;for(const c of r.title||r.code||"?")h=(h*31+c.charCodeAt(0))%9973;d.style.background="hsl("+h%360+" 38% 32%)";d.textContent=r.title||r.code||"CD";return d};
+  if(!r.cover)return semImagem();
+  const i=new Image();i.className="xcapa";i.alt="";i.referrerPolicy="no-referrer";i.draggable=false;i.onerror=()=>i.replaceWith(semImagem());i.src=r.cover;return i;
+}
+function faceCD(i,verso){
+  const f=document.createElement("div");f.className="xface"+(verso?" v":"");const r=xs.cds[i];if(!r)return f;
+  f.cd=r;const a=document.createElement("b"),b=document.createElement("span");a.textContent=r.title||r.code||"Sem título";b.textContent=(r.creator||"artista não informado")+(r.loan?" · emprestado":"");f.append(capaCD(r),a,b);return f;
+}
+function desenharDiscos(){
+  if($("a5").hidden)return;
+  const cds=rows.filter(r=>r.type==="cd").sort((a,b)=>semAcento(a.creator||a.title).localeCompare(semAcento(b.creator||b.title))||String(a.year||"").localeCompare(String(b.year||""))||semAcento(a.title).localeCompare(semAcento(b.title)));
+  const chave=JSON.stringify(cds.map(r=>[rows.indexOf(r),r.title,r.creator,r.code,(r.cover||"").length,(r.cover||"").slice(-40),r.loan]));
+  xs.cds=cds;
+  if(chave!==xs.chave){
+    xs.chave=chave;for(const o of xs.nos.values())o.el.remove();xs.nos.clear();xs.pos=Math.min(xs.pos,Math.max(0,folhasCD()-1));
+    const g=$("xgrade");g.textContent="";
+    for(const r of cds){const b=document.createElement("button"),t=document.createElement("b"),s=document.createElement("span");t.textContent=r.title||r.code;s.textContent=r.creator||"";b.append(capaCD(r),t,s);b.onclick=()=>abrir(r);g.append(b)}
+    const n=$("xletras");n.textContent="";
+    for(const l of new Set(cds.map(letraDe))){const b=document.createElement("button");b.textContent=l;b.onclick=()=>irCD(cds.findIndex(r=>letraDe(r)===l));n.append(b)}
+  }
+  const vazio=!cds.length;$("xvazio").hidden=!vazio;$("xtudo").hidden=vazio;
+  if(!vazio){if(!cds.includes(xs.sel))xs.sel=cds[xs.pos*2]||cds[0];girarCD(0);fichaCD()}
+  const v=$("xvinis");v.textContent="";const lps=rows.filter(r=>r.type==="vinyl").sort((a,b)=>semAcento(a.creator).localeCompare(semAcento(b.creator)));
+  for(const r of lps){const li=document.createElement("li");li.textContent=[r.creator,r.title||r.code,r.year,r.catno&&"catálogo "+r.catno,r.loan?"emprestado a "+r.loan:shelfOf(r)].filter(Boolean).join(" · ");li.onclick=()=>abrir(r);v.append(li)}
+  if(!lps.length)v.textContent="Nenhum vinil cadastrado.";
+}
+// cada folha leva dois CDs, frente e verso; no máximo 64 folhas desenhadas por vez
+function girarCD(d){
+  const n=folhasCD();if(!n)return;xs.pos=voltas(xs.pos+d,n);
+  const m=Math.min(n,64),h=m>>1,passo=125/Math.max(1,h),vivas=new Set();
+  for(let k=-h;k<m-h;k++){
+    const s=voltas(xs.pos+k,n);vivas.add(s);const alvo=k>=0?-28+k*passo:-152+(k+1)*passo;let o=xs.nos.get(s);
+    if(!o){
+      const el=document.createElement("div");el.className="xfolha";const l=xs.cds[s*2]?letraDe(xs.cds[s*2]):"";
+      if(l&&(!s||letraDe(xs.cds[s*2-2])!==l))for(const v of[""," v"]){const t=document.createElement("div");t.className="xaba"+v;t.textContent=l;el.append(t)}
+      el.append(faceVazia(""),faceVazia(" v"));o={el,a:alvo,cheia:false};xs.nos.set(s,o);$("xcena").append(el);
+    }
+    o.a=alvo+360*Math.round((o.a-alvo)/360);o.el.style.transform="rotateY("+o.a+"deg)";
+    if(!o.cheia&&Math.abs(k)<6){o.el.querySelectorAll(".xface").forEach(e=>e.remove());o.el.append(faceCD(s*2),faceCD(s*2+1,true));o.cheia=true}
+  }
+  for(const[s,o]of xs.nos)if(!vivas.has(s)){o.el.remove();xs.nos.delete(s)}
+  $("xpe").textContent=xs.cds.length+(xs.cds.length===1?" CD":" CDs")+" · folha "+(xs.pos+1)+" de "+n;
+  marcarCD();
+}
+const faceVazia=v=>{const f=document.createElement("div");f.className="xface"+v;return f};
+function marcarCD(){$("xcena").querySelectorAll(".xface").forEach(f=>f.classList.toggle("sel",!!f.cd&&f.cd===xs.sel))}
+function fichaCD(){
+  const r=xs.sel,b=$("xficha");b.textContent="";if(!r)return;
+  const t=document.createElement("div"),h=document.createElement("b"),s=document.createElement("div"),o=document.createElement("div"),a=document.createElement("button");
+  h.textContent=r.title||r.code;s.textContent=[r.creator,r.publisher,r.year,r.genre].filter(Boolean).join(" · ");o.textContent="Onde está: "+(r.loan?"emprestado a "+r.loan:shelfOf(r)||"expositor");
+  a.textContent="Abrir ficha completa";a.onclick=()=>abrir(r);t.append(h,s,o,a);b.append(capaCD(r),t);marcarCD();
+}
+function irCD(i){if(i<0)return;xs.sel=xs.cds[i];xs.pos=voltas(Math.ceil(i/2),folhasCD());girarCD(0);fichaCD()}
+$("xant").onclick=()=>girarCD(-1);$("xprox").onclick=()=>girarCD(1);
+$("xpalco").onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(d){e.preventDefault();girarCD(d)}};
+{let x0=null,andou=false;
+  $("xpalco").onpointerdown=e=>{x0=e.clientX;andou=false};
+  addEventListener("pointermove",e=>{if(x0===null)return;const d=x0-e.clientX;if(Math.abs(d)>45){girarCD(Math.sign(d));x0=e.clientX;andou=true}});
+  for(const t of["pointerup","pointercancel"])addEventListener(t,()=>x0=null);
+  $("xpalco").onclick=e=>{const f=e.target.closest(".xface");if(!andou&&f&&f.cd){xs.sel=f.cd;fichaCD()}}}
+$("xq").oninput=()=>{const q=semAcento($("xq").value);if(!q)return;const i=xs.cds.findIndex(r=>plano(r.title+" "+r.creator).includes(q));if(i>=0)irCD(i);else $("xpe").textContent="Nenhum CD com esse nome."};
+$("xmodo").onclick=()=>{const g=$("xgrade").hidden;$("xgrade").hidden=!g;$("xpalco").hidden=$("xletras").hidden=$("xficha").hidden=g;$("xmodo").textContent=g?"Ver no expositor":"Ver em grade"};
+
 /* ---------- abas ---------- */
 document.querySelectorAll("[data-aba]").forEach(b=>b.onclick=()=>document.querySelectorAll("[data-aba]").forEach(o=>{
-  o.setAttribute("aria-selected",o===b);$(o.dataset.aba).hidden=o!==b}));
+  o.setAttribute("aria-selected",o===b);$(o.dataset.aba).hidden=o!==b;if(o===b&&o.dataset.aba==="a5")desenharDiscos()}));
 
 /* ---------- fundo: estante desenhada, sem títulos ---------- */
 (()=>{
@@ -1011,8 +1249,8 @@ document.querySelectorAll("[data-aba]").forEach(b=>b.onclick=()=>document.queryS
 
 function file(name,data,type){const b=new Blob([data],{type}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();a.remove()}
 function textoCSV(){
-  const cols=["code","type","qty","title","creator","publisher","year","pages","genre","source","status","src","date","shelf","cover","loan","loanDate","versao"];
-  const head="codigo;tipo;quantidade;titulo;autores;editora;ano;paginas;genero;fonte;situacao;origem;data;prateleira;capa;emprestado a;emprestado em;versao";
+  const cols=["code","type","qty","title","creator","publisher","year","pages","genre","source","status","src","date","shelf","cover","loan","loanDate","versao","catno","formato","pais","faixas","estado","mbid"];
+  const head="codigo;tipo;quantidade;titulo;autores;editora;ano;paginas;genero;fonte;situacao;origem;data;prateleira;capa;emprestado a;emprestado em;versao;numero de catalogo;formato do disco;pais da edicao;discos e faixas;estado do disco;musicbrainz";
   const cell=(k,v)=>k==="code"&&v?'="'+v+'"':'"'+String(v??"").replace(/"/g,'""')+'"'; // ="..." impede o Excel de arredondar o ISBN
   const extras=[...new Set(rows.flatMap(r=>Object.keys(r.extra||{})))];
   const h=head+extras.map(x=>';"'+x.replace(/"/g,'""')+'"').join("");
@@ -1037,7 +1275,8 @@ $("rsf").onchange=async e=>{
   try{
     const j=JSON.parse(await f.text());if(!Array.isArray(j.rows))throw 0;
     let n=0;
-    for(const r of j.rows)if(!rows.some(x=>r.code?x.code===r.code:(!x.code&&x.title===r.title))){rows.push(r);n++}
+    const livres=new Set(rows); // cada linha atual responde por uma só do backup: edições de mesmo título não se perdem
+    for(const r of j.rows){const x=[...livres].find(x=>r.code?upc(x.code)===upc(r.code):(!x.code&&x.title===r.title&&!outroDisco(x,r)));if(x)livres.delete(x);else{rows.push(r);n++}}
     for(const x of j.rooms||[])if(!rooms.some(y=>y.name===x.name))rooms.push(x);
     localStorage.setItem(ROOMS,JSON.stringify(rooms));
     fotos={...(j.fotos||{}),...fotos};try{localStorage.setItem(FOTOS,JSON.stringify(fotos))}catch(x){}
@@ -1060,7 +1299,9 @@ $("clr").onclick=()=>{
 };
 $("go").onclick=start;$("stop").onclick=()=>{stop();msg("Leitura parada.")};
 $("rf").onclick=()=>{stop();listDevices()};
-load();
+// na primeira abertura da versão 2.0, guarda uma cópia da lista como estava na versão anterior
+try{const a=localStorage.getItem(KEY);if(a&&!localStorage.getItem(KEY+".antes20"))localStorage.setItem(KEY+".antes20",a)}catch(e){}
+load();trocarModo(modo);
 for(const r of rows){ // ajustes em dados salvos por versões anteriores
   if(r.isbn&&r.code.length===10){const n=isbn13(r.code);if(!rows.some(x=>x.code===n))r.code=n}
   for(const k in r.extra||{})r.extra[k]=dataPlanilha(k,r.extra[k]);
