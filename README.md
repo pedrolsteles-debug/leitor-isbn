@@ -1,6 +1,6 @@
 # Minha biblioteca
 
-Versão 2.0. A versão 1 está preservada no ramo `versao-1` deste repositório.
+Versão 2.1. A versão 1 está preservada no ramo `versao-1` deste repositório.
 
 Página estática que lê códigos de barras de livros pela câmera (celular ou webcam) e monta uma base de ISBN.
 
@@ -22,8 +22,9 @@ Settings → Pages → Deploy from a branch → `main` / `(root)`.
 
 ## Biblioteca virtual
 
-O leiaute tem quatro abas (Leitor, Histórico, Minha estante e Planilha) e uma barra de progresso à direita.
+O leiaute tem seis abas (Leitor, Histórico, Minha estante, Discos, Planilha e Informações) e uma barra de progresso à direita.
 A aba Planilha importa XLSX ou CSV para ser complementada pelas leituras e baixa o resultado em CSV.
+No XLSX, todas as abas visíveis são lidas: as que têm coluna Título ou ISBN viram itens; as demais ficam na aba Informações, só no navegador e no backup.
 "Buscar ISBN por título" propõe edições para as linhas sem código; nada é gravado sem confirmação.
 
 Os livros escaneados preenchem prateleiras automáticas de 20; ao completar uma, a próxima se abre.
