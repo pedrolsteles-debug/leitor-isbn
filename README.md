@@ -1,6 +1,6 @@
 # Minha biblioteca
 
-Versão 2.1. A versão 1 está preservada no ramo `versao-1` deste repositório.
+Versão 2.2. A versão 1 está preservada no ramo `versao-1` deste repositório.
 
 Página estática que lê códigos de barras de livros pela câmera (celular ou webcam) e monta uma base de ISBN.
 
@@ -22,7 +22,7 @@ Settings → Pages → Deploy from a branch → `main` / `(root)`.
 
 ## Biblioteca virtual
 
-O leiaute tem seis abas (Leitor, Histórico, Minha estante, Discos, Planilha e Informações) e uma barra de progresso à direita.
+O leiaute tem sete abas (Leitor, Histórico, Minha estante, Discos, Capas, Planilha e Informações) e uma barra de progresso à direita.
 A aba Planilha importa XLSX ou CSV para ser complementada pelas leituras e baixa o resultado em CSV.
 No XLSX, todas as abas visíveis são lidas: as que têm coluna Título ou ISBN viram itens; as demais ficam na aba Informações, só no navegador e no backup.
 "Buscar ISBN por título" propõe edições para as linhas sem código; nada é gravado sem confirmação.
@@ -38,5 +38,11 @@ Vincule livros a `local-prateleira`, à mão ou a partir de uma foto da pratelei
 
 ## Discos
 
-No Leitor, escolha CD ou Vinil. O CD é identificado pelo código de barras; o vinil, pelo número de catálogo ou pelo artista e título.
-Os dados vêm do MusicBrainz (uma consulta por segundo, sem chave) e a edição precisa ser confirmada. A aba Discos mostra os CDs em um expositor giratório.
+No Leitor, escolha CD, DVD ou Vinil. A moldura circular (disco) ou quadrada (capa) recorta a imagem, e o texto é lido no próprio aparelho
+(Tesseract.js) para sugerir o item da lista; nada é gravado sem confirmação. A imagem lida pode servir de capa. O CD é identificado pelo código de barras; o vinil, pelo número de catálogo ou pelo artista e título.
+Os dados vêm do MusicBrainz (uma consulta por segundo, sem chave) e a edição precisa ser confirmada. A aba Discos mostra os CDs e DVDs em um expositor giratório.
+
+## Capas
+
+A aba Capas percorre os itens sem capa e propõe imagens, que só são gravadas após a escolha. Para isso, o título e o autor ou artista
+são enviados ao Open Library e, com chave, ao Google Books (livros), ou ao MusicBrainz e à Wikipédia (discos). Também aceita foto ou imagem colada.
